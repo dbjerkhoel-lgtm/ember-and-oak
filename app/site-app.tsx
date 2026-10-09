@@ -94,6 +94,9 @@ function HitsBar() {
     <div className="hits-bar">
       <span>A HANDS IN THE SMOKE DEMONSTRATION</span>
       <nav>
+        <button className="hits-tour-button" onClick={() => tourEmit("choose")}>
+          START GUIDED TOUR
+        </button>
         <a href="https://handsinthesmoke.com/showroom">
           RETURN TO HITS SHOWROOM
         </a>
@@ -462,7 +465,7 @@ function MenuPage() {
                       disabled={!item.available}
                       onClick={() => {
                         setSelected(item);
-                        tourEmit("menu-open");
+                        tourEmit("menu-open", { itemId: item.id });
                       }}
                     >
                       {item.available ? (
@@ -3672,6 +3675,7 @@ type TourState = {
   kind: TourKind;
   step: number;
   recordId: string;
+  itemId: string;
   complete: boolean;
 };
 const tourKey = "ember-oak-guided-v2";
@@ -3776,11 +3780,13 @@ function persistTourState(next: TourState) {
 }
 function GuidedJourneys() {
   const path = usePathname();
+  const [chooser, setChooser] = useState(false);
   const [tour, setTour] = useState<TourState>({
     active: false,
     kind: "food",
     step: 0,
     recordId: "",
+    itemId: "",
     complete: false,
   });
   const [tourReady, setTourReady] = useState(false);
@@ -3789,6 +3795,40 @@ function GuidedJourneys() {
     const timer = window.setTimeout(() => {
       try {
         const saved = sessionStorage.getItem(tourKey);
+        const params = new URLSearchParams(location.search);
+        const rawGuide =
+          params.get("guided") || params.get("guide") || params.get("tour");
+        const linkedKind: TourKind | null = [
+          "food",
+          "food-order",
+          "order",
+        ].includes(rawGuide || "")
+          ? "food"
+          : ["catering", "catering-events", "events"].includes(rawGuide || "")
+            ? "catering"
+            : null;
+        if (linkedKind) {
+          params.delete("guided");
+          params.delete("guide");
+          params.delete("tour");
+          const next: TourState = {
+            active: true,
+            kind: linkedKind,
+            step: 0,
+            recordId: "",
+            itemId: "",
+            complete: false,
+          };
+          setTour(persistTourState(next));
+          const startRoute = linkedKind === "food" ? "/menu" : "/catering";
+          if (location.pathname !== startRoute) {
+            location.replace(startRoute);
+            return;
+          }
+          const clean = `${location.pathname}${params.size ? `?${params}` : ""}${location.hash}`;
+          history.replaceState(null, "", clean);
+          return;
+        }
         if (saved) {
           const parsed = JSON.parse(saved) as Partial<TourState>;
           const kind = parsed.kind;
@@ -3805,9 +3845,10 @@ function GuidedJourneys() {
             Number.isInteger(parsed.step) &&
             Number(parsed.step) >= 0 &&
             Number(parsed.step) < max &&
-            typeof parsed.recordId === "string"
+            typeof parsed.recordId === "string" &&
+            (parsed.itemId === undefined || typeof parsed.itemId === "string")
           )
-            setTour(parsed as TourState);
+            setTour({ ...(parsed as TourState), itemId: parsed.itemId || "" });
           else sessionStorage.removeItem(tourKey);
         }
       } catch {
@@ -3824,6 +3865,7 @@ function GuidedJourneys() {
         kind: "food",
         step: 0,
         recordId: "",
+        itemId: "",
         complete: false,
       });
     window.addEventListener("ember-reset", reset);
@@ -3837,24 +3879,61 @@ function GuidedJourneys() {
   }, [tour, tourReady]);
   const steps = tourSteps[tour.kind],
     current = steps[tour.step];
+  const startTour = (kind: TourKind) => {
+    const next = persistTourState({
+      active: true,
+      kind,
+      step: 0,
+      recordId: "",
+      itemId: "",
+      complete: false,
+    });
+    setChooser(false);
+    setTour(next);
+    location.assign(kind === "food" ? "/menu" : "/catering");
+  };
+  const resumeTour = () => {
+    let next = { ...tour, active: true, complete: false };
+    let route = tour.kind === "food" ? "/menu" : "/catering";
+    if (tour.kind === "food") {
+      if (tour.step === 1 && tour.itemId)
+        route = `/menu?item=${encodeURIComponent(tour.itemId)}`;
+      else if (tour.step >= 2 && tour.step <= 3) route = "/order";
+      else if (tour.step >= 4 && tour.recordId) {
+        next = { ...next, step: 6 };
+        route = `/admin?workspace=Orders&record=${encodeURIComponent(tour.recordId)}`;
+      }
+    } else if (tour.step >= 3 && tour.recordId) {
+      next = { ...next, step: 5 };
+      route = `/admin?workspace=Catering%20Requests&record=${encodeURIComponent(tour.recordId)}`;
+    }
+    setChooser(false);
+    setTour(persistTourState(next));
+    location.assign(route);
+  };
   useEffect(() => {
     const on = (e: Event) => {
       const d = (
-        e as CustomEvent<{ action: string; kind?: TourKind; recordId?: string }>
+        e as CustomEvent<{
+          action: string;
+          kind?: TourKind;
+          recordId?: string;
+          itemId?: string;
+        }>
       ).detail;
+      if (d.action === "choose") {
+        setChooser(true);
+        return;
+      }
+      if (d.action === "start" && d.kind) {
+        startTour(d.kind);
+        return;
+      }
       setTour((t) => {
-        if (d.action === "start" && d.kind)
-          return persistTourState({
-            active: true,
-            kind: d.kind,
-            step: 0,
-            recordId: "",
-            complete: false,
-          });
         if (!t.active) return t;
         if (t.kind === "food") {
           if (d.action === "menu-open" && t.step === 0)
-            return { ...t, step: 1 };
+            return { ...t, step: 1, itemId: d.itemId || "" };
           if (d.action === "cart-add" && t.step <= 1) {
             const next = persistTourState({ ...t, step: 2 });
             location.assign("/order");
@@ -3914,6 +3993,93 @@ function GuidedJourneys() {
     };
   }, [tour.active, tour.step, tour.kind, path, current?.selector]);
   if (!tourReady) return null;
+  if (chooser)
+    return (
+      <div
+        className="guide-chooser-backdrop"
+        onMouseDown={(e) => e.currentTarget === e.target && setChooser(false)}
+      >
+        <section
+          className="guide-chooser"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="guide-choice-title"
+        >
+          <header>
+            <div>
+              <p className="eyebrow gold">EMBER & OAK GUIDED EXPERIENCES</p>
+              <h2 id="guide-choice-title">Choose your walkthrough.</h2>
+            </div>
+            <button
+              className="tour-x"
+              aria-label="Close guided tour choices"
+              onClick={() => setChooser(false)}
+            >
+              <X />
+            </button>
+          </header>
+          {(tour.active || tour.step > 0 || tour.recordId) &&
+            !tour.complete && (
+              <div className="guide-resume">
+                <div>
+                  <b>
+                    {tour.kind === "food" ? "Food Order" : "Catering & Events"}{" "}
+                    walkthrough
+                  </b>
+                  <span>
+                    Step {tour.step + 1} of {tourSteps[tour.kind].length}
+                  </span>
+                </div>
+                <button onClick={resumeTour}>RESUME</button>
+                <button onClick={() => startTour(tour.kind)}>RESTART</button>
+              </div>
+            )}
+          <div className="guide-options">
+            <button onClick={() => startTour("food")}>
+              <span>01</span>
+              <div>
+                <h3>FOOD ORDER WALKTHROUGH</h3>
+                <p>
+                  Learn how a customer places a pickup order and how the kitchen
+                  manages it.
+                </p>
+                <b>
+                  {tour.kind === "food" && (tour.active || tour.step > 0)
+                    ? "RESTART WALKTHROUGH"
+                    : "START WALKTHROUGH"}
+                  <ArrowRight />
+                </b>
+              </div>
+            </button>
+            <button onClick={() => startTour("catering")}>
+              <span>02</span>
+              <div>
+                <h3>CATERING & EVENTS WALKTHROUGH</h3>
+                <p>
+                  Learn how a catering request becomes a quote and event
+                  booking.
+                </p>
+                <b>
+                  {tour.kind === "catering" && (tour.active || tour.step > 0)
+                    ? "RESTART WALKTHROUGH"
+                    : "START WALKTHROUGH"}
+                  <ArrowRight />
+                </b>
+              </div>
+            </button>
+          </div>
+          <footer>
+            <button onClick={() => setChooser(false)}>EXPLORE FREELY</button>
+            <a href="https://handsinthesmoke.com/websites#project-inquiry">
+              DISCUSS YOUR PROJECT
+            </a>
+            <a href="https://handsinthesmoke.com/showroom">
+              RETURN TO SHOWROOM
+            </a>
+          </footer>
+        </section>
+      </div>
+    );
   if (tour.complete)
     return (
       <aside className="tour tour-complete">
@@ -3934,8 +4100,9 @@ function GuidedJourneys() {
             EXPLORE FREELY
           </button>
           <a href="https://handsinthesmoke.com/websites#project-inquiry">
-            CONTACT THE BUILDER
+            DISCUSS YOUR PROJECT
           </a>
+          <a href="https://handsinthesmoke.com/showroom">RETURN TO SHOWROOM</a>
         </div>
       </aside>
     );
