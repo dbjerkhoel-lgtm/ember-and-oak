@@ -305,6 +305,7 @@ export function V2Menu() {
     )
     .sort((a, b) => a.displayOrder - b.displayOrder);
   const save = (draft: MenuItem) => {
+    if (!allowed("Menu", draft.id ? "Edit" : "Create")) return;
     if (!draft.name.trim() || draft.price < 0) {
       return;
     }
@@ -412,6 +413,7 @@ export function V2Menu() {
             </div>
             <button
               className="button ghost"
+              disabled={!allowed("Menu", "Edit")}
               onClick={() => setEditing(structuredClone(item))}
             >
               EDIT ITEM
@@ -754,6 +756,7 @@ export function V2Schedule() {
   const { state, mutate, allowed } = useDemo();
   const [edit, setEdit] = useState<TruckStop | null>(null);
   const save = (d: TruckStop) => {
+    if (!allowed("Schedule", d.id ? "Edit" : "Create")) return;
     if (!d.name || !d.event || !d.date || d.end <= d.start) return;
     mutate(
       (s) => {
@@ -831,8 +834,16 @@ export function V2Schedule() {
               </small>
             </div>
             <div className="actions">
-              <button onClick={() => setEdit(structuredClone(s))}>EDIT</button>
-              <button onClick={() => duplicate(s)}>
+              <button
+                disabled={!allowed("Schedule", "Edit")}
+                onClick={() => setEdit(structuredClone(s))}
+              >
+                EDIT
+              </button>
+              <button
+                disabled={!allowed("Schedule", "Create")}
+                onClick={() => duplicate(s)}
+              >
                 <Copy />
                 DUPLICATE
               </button>
@@ -1076,6 +1087,8 @@ export function V2Bookings({ record }: { record: string }) {
   );
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
+  const [blockDate, setBlockDate] = useState("2026-11-08");
+  const [blockReason, setBlockReason] = useState("");
   const list = state.bookings.filter(
     (x) =>
       (status === "All" || x.status === status) &&
@@ -1084,6 +1097,7 @@ export function V2Bookings({ record }: { record: string }) {
         .includes(query.toLowerCase()),
   );
   const save = (d: Booking) => {
+    if (!allowed("Bookings", d.id ? "Edit" : "Create")) return;
     const conflict = state.bookings.find(
       (x) =>
         x.id !== d.id &&
@@ -1173,6 +1187,91 @@ export function V2Bookings({ record }: { record: string }) {
           </select>
         </label>
       </div>
+      <section className="panel availability-panel">
+        <header>
+          <div>
+            <p className="eyebrow ember">CATERING AVAILABILITY</p>
+            <h2>Dates and daily capacity</h2>
+          </div>
+        </header>
+        <div className="availability-list">
+          {state.availability.map((a) => (
+            <div key={a.id}>
+              <b>{day(a.date)}</b>
+              <span>
+                {a.blocked ? "Unavailable" : `${a.capacity} event capacity`} ·{" "}
+                {a.reason}
+              </span>
+              <button
+                disabled={!allowed("Bookings", "Edit")}
+                onClick={() =>
+                  mutate((s) => {
+                    s.availability = s.availability.filter(
+                      (x) => x.id !== a.id,
+                    );
+                    s.audit.unshift({
+                      id: uid("AUD"),
+                      at: now(),
+                      actor:
+                        s.team.find((x) => x.id === s.actingMemberId)?.name ||
+                        "Owner",
+                      workspace: "Event Bookings",
+                      action: "Removed catering availability rule",
+                      record: a.date,
+                    });
+                  }, "Availability rule removed.")
+                }
+              >
+                REMOVE
+              </button>
+            </div>
+          ))}
+        </div>
+        {allowed("Bookings", "Edit") && (
+          <div className="mini-builder">
+            <input
+              aria-label="Unavailable date"
+              type="date"
+              value={blockDate}
+              onChange={(e) => setBlockDate(e.target.value)}
+            />
+            <input
+              aria-label="Reason"
+              placeholder="Reason, e.g. Team unavailable"
+              value={blockReason}
+              onChange={(e) => setBlockReason(e.target.value)}
+            />
+            <button
+              onClick={() => {
+                if (!blockDate || !blockReason.trim()) return;
+                mutate((s) => {
+                  s.availability.unshift({
+                    id: uid("avail"),
+                    date: blockDate,
+                    reason: blockReason.trim(),
+                    blocked: true,
+                    capacity: 0,
+                  });
+                  s.audit.unshift({
+                    id: uid("AUD"),
+                    at: now(),
+                    actor:
+                      s.team.find((x) => x.id === s.actingMemberId)?.name ||
+                      "Owner",
+                    workspace: "Event Bookings",
+                    action: "Blocked catering date",
+                    record: blockDate,
+                    after: blockReason.trim(),
+                  });
+                }, "Catering date blocked for new requests.");
+                setBlockReason("");
+              }}
+            >
+              BLOCK DATE
+            </button>
+          </div>
+        )}
+      </section>
       <div className="booking-grid">
         {list.map((b) => (
           <article key={b.id}>
@@ -1200,8 +1299,14 @@ export function V2Bookings({ record }: { record: string }) {
               <dd>{formatMoney(b.balance)}</dd>
             </dl>
             <div className="actions">
-              <button onClick={() => setEdit(structuredClone(b))}>EDIT</button>
               <button
+                disabled={!allowed("Bookings", "Edit")}
+                onClick={() => setEdit(structuredClone(b))}
+              >
+                EDIT
+              </button>
+              <button
+                disabled={!allowed("Bookings", "Create")}
                 onClick={() =>
                   setEdit({
                     ...structuredClone(b),
@@ -1253,7 +1358,7 @@ function BookingEditor({
     "Cancelled",
   ];
   const recordDeposit = () => {
-    if (!d.id || d.deposit > 0 || d.total <= 0 || !allowed("Finances", "View"))
+    if (!d.id || d.deposit > 0 || d.total <= 0 || !allowed("Finances", "Edit"))
       return;
     const amount = Math.round(d.total * 25) / 100;
     mutate((s) => {
@@ -1446,7 +1551,7 @@ function BookingEditor({
           <button
             className="button ghost"
             disabled={
-              d.deposit > 0 || d.total <= 0 || !allowed("Finances", "View")
+              d.deposit > 0 || d.total <= 0 || !allowed("Finances", "Edit")
             }
             onClick={recordDeposit}
           >
@@ -1474,7 +1579,7 @@ export function V2Customers({
   record: string;
   select: Select;
 }) {
-  const { state, mutate } = useDemo();
+  const { state, mutate, allowed } = useDemo();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(record);
   const [note, setNote] = useState("");
@@ -1485,7 +1590,7 @@ export function V2Customers({
   );
   const c = state.customers.find((x) => x.id === selected);
   const addNote = () => {
-    if (!c || !note.trim()) return;
+    if (!c || !note.trim() || !allowed("Customers", "Edit")) return;
     mutate((s) => {
       const x = s.customers.find((x) => x.id === c.id)!;
       x.notes.unshift({
@@ -1607,7 +1712,12 @@ export function V2Customers({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-              <button onClick={addNote}>ADD NOTE</button>
+              <button
+                disabled={!allowed("Customers", "Edit")}
+                onClick={addNote}
+              >
+                ADD NOTE
+              </button>
             </div>
             {c.notes.map((n) => (
               <p className="note-box" key={n.id}>

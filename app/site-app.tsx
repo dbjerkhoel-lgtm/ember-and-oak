@@ -896,7 +896,7 @@ function OrderPage() {
 }
 
 function CateringPage() {
-  const { submitCatering } = useDemo();
+  const { state, submitCatering } = useDemo();
   const [step, setStep] = useState(1);
   const [done, setDone] = useState("");
   const [form, setForm] = useState({
@@ -913,6 +913,7 @@ function CateringPage() {
     notes: "",
   });
   const pack = packages.find((x) => x.id === form.packageId)!;
+  const dateAvailability = state.availability.find((x) => x.date === form.date);
   const estimate =
     form.guests * pack.rate +
     (form.options.includes("Live-fire station") ? 475 : 0) +
@@ -1073,6 +1074,17 @@ function CateringPage() {
                     />
                   </label>
                 </div>
+                <p
+                  className={
+                    dateAvailability?.blocked ? "form-error" : "inline-note"
+                  }
+                >
+                  {dateAvailability?.blocked
+                    ? `This is a preferred date only. ${dateAvailability.reason}; the owner can still review alternatives after you submit.`
+                    : dateAvailability
+                      ? `${dateAvailability.capacity} catering event(s) can be considered on this date. Your request is not confirmed until the owner approves it.`
+                      : "This is a preferred date, not a confirmed reservation. The owner will review capacity and conflicts."}
+                </p>
               </>
             )}
             {step === 3 && (
