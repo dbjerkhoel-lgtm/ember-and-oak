@@ -915,6 +915,16 @@ function CateringPage() {
     location: "",
     notes: "",
   });
+  const [editedFields, setEditedFields] = useState<Set<keyof typeof form>>(
+    new Set(),
+  );
+  const updateForm = <K extends keyof typeof form>(
+    key: K,
+    value: (typeof form)[K],
+  ) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    setEditedFields((current) => new Set(current).add(key));
+  };
   const pack = packages.find((x) => x.id === form.packageId)!;
   const dateAvailability = state.availability.find((x) => x.date === form.date);
   const estimate =
@@ -956,7 +966,7 @@ function CateringPage() {
     tourEmit("catering-step");
   };
   const sample = () => {
-    setForm({
+    const details = {
       name: "Avery Jordan",
       email: "avery@example.test",
       phone: "(555) 014-0228",
@@ -969,9 +979,47 @@ function CateringPage() {
       location: "Cedar & Stone Hall — fictional venue",
       notes:
         "Outdoor cocktail hour before dinner. Venue access begins at 2 PM.",
-    });
+    };
+    setForm((current) => ({
+      name: editedFields.has("name") ? current.name : details.name,
+      email: editedFields.has("email") ? current.email : details.email,
+      phone: editedFields.has("phone") ? current.phone : details.phone,
+      eventType: editedFields.has("eventType")
+        ? current.eventType
+        : details.eventType,
+      date: editedFields.has("date") ? current.date : details.date,
+      time: editedFields.has("time") ? current.time : details.time,
+      guests: editedFields.has("guests") ? current.guests : details.guests,
+      packageId: editedFields.has("packageId")
+        ? current.packageId
+        : details.packageId,
+      options: editedFields.has("options") ? current.options : details.options,
+      location: editedFields.has("location")
+        ? current.location
+        : details.location,
+      notes: editedFields.has("notes") ? current.notes : details.notes,
+    }));
     tourEmit("catering-sample");
   };
+  const sampleAction = (
+    <aside className="sample-fill">
+      <div>
+        <b>Explore with a ready-made event</b>
+        <p>Use fictional event details to explore the demo faster.</p>
+        {!!editedFields.size && (
+          <small>Your entries stay in place; only untouched fields fill.</small>
+        )}
+      </div>
+      <button
+        className="button primary"
+        data-tour="catering-sample"
+        onClick={sample}
+      >
+        <Sparkles />
+        FILL WITH SAMPLE DETAILS
+      </button>
+    </aside>
+  );
   if (done)
     return (
       <PublicShell active="/catering">
@@ -1016,9 +1064,6 @@ function CateringPage() {
           <div className="builder-progress">
             <span>STEP {step} OF 7</span>
             <progress value={step} max="7" />
-            <button data-tour="catering-sample" onClick={sample}>
-              Use sample event
-            </button>
           </div>
           <div className="builder-card" data-tour="catering-builder">
             {step === 1 && (
@@ -1028,6 +1073,7 @@ function CateringPage() {
                   title="What are we gathering for?"
                   copy="Choose the shape of your fictional event."
                 />
+                {sampleAction}
                 <div className="choice-grid">
                   {[
                     "Weddings",
@@ -1038,7 +1084,7 @@ function CateringPage() {
                   ].map((x) => (
                     <button
                       className={form.eventType === x ? "selected" : ""}
-                      onClick={() => setForm({ ...form, eventType: x })}
+                      onClick={() => updateForm("eventType", x)}
                       key={x}
                     >
                       {x}
@@ -1055,15 +1101,14 @@ function CateringPage() {
                   title="When should we light the fire?"
                   copy="Choose an event date and service time."
                 />
+                {sampleAction}
                 <div className="field-pair">
                   <label className="field">
                     Event date
                     <input
                       type="date"
                       value={form.date}
-                      onChange={(e) =>
-                        setForm({ ...form, date: e.target.value })
-                      }
+                      onChange={(e) => updateForm("date", e.target.value)}
                     />
                   </label>
                   <label className="field">
@@ -1071,9 +1116,7 @@ function CateringPage() {
                     <input
                       type="time"
                       value={form.time}
-                      onChange={(e) =>
-                        setForm({ ...form, time: e.target.value })
-                      }
+                      onChange={(e) => updateForm("time", e.target.value)}
                     />
                   </label>
                 </div>
@@ -1097,6 +1140,7 @@ function CateringPage() {
                   title="How many seats at the table?"
                   copy="Guest count helps shape staffing, service and food volume."
                 />
+                {sampleAction}
                 <label className="guest-count">
                   <input
                     type="range"
@@ -1105,7 +1149,7 @@ function CateringPage() {
                     step="5"
                     value={form.guests}
                     onChange={(e) =>
-                      setForm({ ...form, guests: Number(e.target.value) })
+                      updateForm("guests", Number(e.target.value))
                     }
                   />
                   <b>{form.guests}</b>
@@ -1120,11 +1164,12 @@ function CateringPage() {
                   title="Choose your service style."
                   copy="Every package is a flexible starting point."
                 />
+                {sampleAction}
                 <div className="package-grid">
                   {packages.map((p) => (
                     <button
                       className={form.packageId === p.id ? "selected" : ""}
-                      onClick={() => setForm({ ...form, packageId: p.id })}
+                      onClick={() => updateForm("packageId", p.id)}
                       key={p.id}
                     >
                       <small>FROM {formatMoney(p.rate)} / GUEST</small>
@@ -1142,6 +1187,7 @@ function CateringPage() {
                   title="Add the finishing touches."
                   copy="Select optional food and service support."
                 />
+                {sampleAction}
                 <div className="check-grid">
                   {[
                     "Live-fire station",
@@ -1154,12 +1200,12 @@ function CateringPage() {
                         type="checkbox"
                         checked={form.options.includes(x)}
                         onChange={() =>
-                          setForm({
-                            ...form,
-                            options: form.options.includes(x)
+                          updateForm(
+                            "options",
+                            form.options.includes(x)
                               ? form.options.filter((o) => o !== x)
                               : [...form.options, x],
-                          })
+                          )
                         }
                       />
                       <span>{x}</span>
@@ -1175,13 +1221,12 @@ function CateringPage() {
                   title="Where—and who should we plan with?"
                   copy="Sample details stay in this browser session."
                 />
+                {sampleAction}
                 <label className="field">
                   Event location
                   <input
                     value={form.location}
-                    onChange={(e) =>
-                      setForm({ ...form, location: e.target.value })
-                    }
+                    onChange={(e) => updateForm("location", e.target.value)}
                     placeholder="Fictional venue or neighborhood"
                   />
                 </label>
@@ -1190,18 +1235,14 @@ function CateringPage() {
                     Name
                     <input
                       value={form.name}
-                      onChange={(e) =>
-                        setForm({ ...form, name: e.target.value })
-                      }
+                      onChange={(e) => updateForm("name", e.target.value)}
                     />
                   </label>
                   <label className="field">
                     Phone
                     <input
                       value={form.phone}
-                      onChange={(e) =>
-                        setForm({ ...form, phone: e.target.value })
-                      }
+                      onChange={(e) => updateForm("phone", e.target.value)}
                     />
                   </label>
                 </div>
@@ -1210,9 +1251,7 @@ function CateringPage() {
                   <input
                     type="email"
                     value={form.email}
-                    onChange={(e) =>
-                      setForm({ ...form, email: e.target.value })
-                    }
+                    onChange={(e) => updateForm("email", e.target.value)}
                   />
                 </label>
                 <label className="field">
@@ -1220,9 +1259,7 @@ function CateringPage() {
                   <textarea
                     rows={3}
                     value={form.notes}
-                    onChange={(e) =>
-                      setForm({ ...form, notes: e.target.value })
-                    }
+                    onChange={(e) => updateForm("notes", e.target.value)}
                   />
                 </label>
               </>
