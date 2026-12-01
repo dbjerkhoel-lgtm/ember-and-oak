@@ -54,3 +54,34 @@ next-env.d.ts
 /.codex/
 /outputs/
 /work/
+
+# Local credentials, certificates, and service configuration
+.dev.vars
+.dev.vars.*
+**/node_modules/
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+credentials.json
+service-account*.json
+secrets/
+.secrets/
+.aws/
+.ssh/
+
+# Local databases, exports, and real client/customer records
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+client-data/
+customer-data/
+private-data/
+backups/
+exports/
+*.tsbuildinfo
