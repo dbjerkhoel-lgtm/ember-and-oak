@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./ember-editorial.css";
+import "./command-center-visual.css";
 import { DemoProvider } from "./demo-context";
 
 export const metadata: Metadata = {

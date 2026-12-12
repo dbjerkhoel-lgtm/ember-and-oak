@@ -35,6 +35,8 @@ import {
   V2Schedule,
   V2Today,
 } from "./v2-admin";
+import { LightingIntro } from "./lighting-intro";
+import { EmberAtmosphere, HeatShimmer } from "./ember-atmosphere";
 
 const nav = [
   { href: "/menu", label: "Menu", key: "menu" },
@@ -140,11 +142,16 @@ function PublicShell({
         <button
           className="menu-toggle"
           aria-label="Toggle navigation"
+          aria-expanded={open}
+          aria-controls="public-navigation"
           onClick={() => setOpen(!open)}
         >
           {open ? <X /> : <MenuIcon />}
         </button>
-        <nav className={open ? "public-nav open" : "public-nav"}>
+        <nav
+          id="public-navigation"
+          className={open ? "public-nav open" : "public-nav"}
+        >
           {nav
             .filter((n) => state.cms.navVisibility[n.key] !== false)
             .map((n) => (
@@ -212,17 +219,26 @@ function HomePage() {
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .slice(0, 3),
     next = state.stops.find((x) => x.published && x.status === "Published");
+  const heroImage =
+    state.cms.heroImage === "/hero-truck.png"
+      ? "/hero-truck-light.webp"
+      : state.cms.heroImage;
   return (
     <PublicShell active="/">
+      <LightingIntro
+        image="/hero-truck-light.webp"
+        announcement={state.cms.announcement}
+        grate="/grate-light.webp"
+      />
       <main>
         <section
-          className="hero"
+          className="hero ember-hero"
           style={{
-            backgroundImage: `linear-gradient(90deg,rgba(15,13,11,.92) 0%,rgba(15,13,11,.63) 46%,rgba(15,13,11,.08) 76%),url(${state.cms.heroImage})`,
+            backgroundImage: `url(${heroImage})`,
           }}
         >
-          <div className="ember-line" />
-          <div className="hero-copy reveal">
+          <EmberAtmosphere density="low" />
+          <div className="hero-copy">
             <p className="eyebrow">PREMIUM MOBILE KITCHEN · ALDER BAY</p>
             <h1>{state.cms.heroTitle}</h1>
             <p>{state.cms.heroBody}</p>
@@ -239,13 +255,8 @@ function HomePage() {
               </a>
             </div>
           </div>
-          <div className="hero-stamp">
-            <span>LIVE FIRE</span>
-            <b>01</b>
-            <small>MOBILE KITCHEN</small>
-          </div>
         </section>
-        <section className="quick-journeys">
+        <section className="quick-journeys ember-journeys">
           <div>
             <p className="eyebrow">TRY THE CONNECTED DEMO</p>
             <h2>See both sides of the business.</h2>
@@ -254,13 +265,27 @@ function HomePage() {
             data-tour="start-food"
             onClick={() => tourEmit("start", "food")}
           >
-            START FOOD ORDER JOURNEY <ArrowRight />
+            <span className="journey-card-copy">
+              <strong>Food order</strong>
+              <span>
+                Customize a dish, place a pickup order, then open the kitchen’s
+                ticket.
+              </span>
+              <small>START FOOD ORDER JOURNEY</small>
+            </span>
           </button>
           <button
             data-tour="start-catering"
             onClick={() => tourEmit("start", "catering")}
           >
-            START CATERING JOURNEY <ArrowRight />
+            <span className="journey-card-copy">
+              <strong>Catering</strong>
+              <span>
+                Build an event, then see the request become a quote in the
+                command center.
+              </span>
+              <small>START CATERING JOURNEY</small>
+            </span>
           </button>
         </section>
         <section className="section featured">
@@ -273,7 +298,8 @@ function HomePage() {
               EXPLORE THE FULL MENU <ArrowRight />
             </a>
           </header>
-          <div className="food-grid">
+          <div className="food-grid ember-food-grid">
+            <EmberAtmosphere />
             {featured.map((item, i) => (
               <a
                 className={i === 0 ? "food-card large" : "food-card"}
@@ -281,15 +307,18 @@ function HomePage() {
                 href={`/menu?item=${item.id}`}
                 aria-label={`Customize ${item.name}`}
               >
-                {item.image ? (
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    style={{ objectPosition: item.imagePosition }}
-                  />
-                ) : (
-                  <div className="food-texture" />
-                )}
+                <div className="featured-photo">
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      loading="lazy"
+                      style={{ objectPosition: item.imagePosition }}
+                    />
+                  ) : (
+                    <div className="food-texture" />
+                  )}
+                </div>
                 <div>
                   <small>{item.category}</small>
                   <h3>{item.name}</h3>
@@ -303,10 +332,29 @@ function HomePage() {
             ))}
           </div>
         </section>
+        <section className="grate-feature" aria-labelledby="grate-title">
+          <HeatShimmer
+            className="grate-photo"
+            src="/grate-light.webp"
+            alt="Oak embers and flames under the iron cooking grate"
+            focus="upper-center"
+          />
+          <EmberAtmosphere />
+          <div className="grate-copy">
+            <h2 id="grate-title">
+              Cooked over
+              <br />
+              <em>live fire.</em>
+            </h2>
+            <a className="button cream" href="/menu">
+              EXPLORE THE MENU
+            </a>
+          </div>
+        </section>
         <section className="fire-story">
           <div className="story-image">
             <img
-              src="/catering-spread.png"
+              src="/catering-spread-light.webp"
               alt="A fictional outdoor EMBER & OAK catering spread"
             />
           </div>
@@ -365,23 +413,36 @@ function PageHero({
   title,
   copy,
   image,
+  grill = false,
 }: {
   eyebrow: string;
   title: string;
   copy: string;
   image?: string;
+  grill?: boolean;
 }) {
   return (
     <section
-      className={image ? "page-hero with-image" : "page-hero"}
+      className={`page-hero${image ? " with-image" : ""}${grill ? " grill-banner" : ""}`}
       style={
-        image
+        image && !grill
           ? {
               backgroundImage: `linear-gradient(90deg,rgba(16,14,12,.92),rgba(16,14,12,.35)),url(${image})`,
             }
           : undefined
       }
     >
+      {grill && image && (
+        <>
+          <HeatShimmer
+            className="grate-photo"
+            src={image}
+            alt=""
+            focus="upper-center"
+          />
+          <EmberAtmosphere density="low" />
+        </>
+      )}
       <p className="eyebrow gold">{eyebrow}</p>
       <h1>{title}</h1>
       <p>{copy}</p>
@@ -422,6 +483,8 @@ function MenuPage() {
           eyebrow="THE MENU"
           title="Fire-forward. Road-ready."
           copy="Small-batch street food built around smoke, char and bright seasonal contrast."
+          image="/grate-light.webp"
+          grill
         />
         <section className="menu-section">
           <div className="filters" role="tablist" aria-label="Menu categories">
@@ -1058,7 +1121,7 @@ function CateringPage() {
           eyebrow="CATERING & PRIVATE EVENTS"
           title="Bring the fire to your table."
           copy="Build a fictional catering request in minutes. You’ll see an indicative estimate before anything reaches the owner workflow."
-          image="/catering-spread.png"
+          image="/catering-spread-light.webp"
         />
         <section className="builder-wrap">
           <div className="builder-progress">

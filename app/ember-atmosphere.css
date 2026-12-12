@@ -1,0 +1,160 @@
+.ember-atmosphere {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+
+.ember-atmosphere__glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at var(--ember-glow-x, 62%) var(--ember-glow-y, 100%),
+    rgba(239, 86, 20, 0.3),
+    rgba(194, 54, 14, 0.14) 24%,
+    transparent 66%
+  );
+  mix-blend-mode: screen;
+  animation: ember-breathe 11s ease-in-out infinite alternate;
+}
+
+.ember-plane {
+  position: absolute;
+  inset: 0;
+}
+
+.ember-particle {
+  position: absolute;
+  left: var(--ember-position);
+  bottom: 0;
+  width: var(--ember-size);
+  height: calc(var(--ember-size) * 1.2);
+  border-radius: 46% 53% 47% 56%;
+  background: var(--ember-color);
+  box-shadow: 0 0 var(--ember-halo) var(--ember-color);
+  opacity: 0;
+  animation: ember-rise var(--ember-period) var(--ember-offset) linear infinite;
+}
+
+.ember-plane--far {
+  --ember-size: 1.5px;
+  --ember-halo: 3px;
+  --ember-color: #df6236;
+  --ember-opacity: 0.42;
+}
+
+.ember-plane--middle {
+  --ember-size: 3px;
+  --ember-halo: 8px;
+  --ember-color: #ff924b;
+  --ember-opacity: 0.85;
+}
+
+.ember-plane--middle .ember-particle:nth-child(even) {
+  --ember-color: #ffc17e;
+}
+
+.ember-plane--near {
+  --ember-size: 5px;
+  --ember-halo: 15px;
+  --ember-color: #ff9a55;
+  --ember-opacity: 0.54;
+}
+
+.ember-plane--near .ember-particle {
+  filter: blur(1.3px);
+}
+
+.ember-plane--near .ember-particle:nth-child(3n) {
+  --ember-size: 7px;
+  filter: blur(2.2px);
+}
+
+.ember-atmosphere[data-idle] :is(.ember-particle, .ember-atmosphere__glow) {
+  animation-play-state: paused;
+}
+
+@keyframes ember-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0) rotate(0);
+  }
+  14% {
+    opacity: var(--ember-opacity);
+  }
+  36% {
+    opacity: calc(var(--ember-opacity) * 0.45);
+    transform: translate3d(
+        calc(var(--ember-drift) * 0.42),
+        calc(var(--ember-rise) * -0.36),
+        0
+      )
+      rotate(49deg);
+  }
+  55% {
+    opacity: var(--ember-opacity);
+  }
+  79% {
+    opacity: calc(var(--ember-opacity) * 0.34);
+    transform: translate3d(
+        calc(var(--ember-drift) * 0.7 - 12px),
+        calc(var(--ember-rise) * -0.79),
+        0
+      )
+      rotate(83deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ember-drift), calc(var(--ember-rise) * -1), 0)
+      rotate(124deg);
+  }
+}
+
+@keyframes ember-breathe {
+  from {
+    opacity: 0.53;
+  }
+  to {
+    opacity: 0.96;
+  }
+}
+
+.heat-shimmer {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.heat-shimmer > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heat-shimmer__canvas {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.heat-shimmer__canvas[data-refraction] {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ember-plane,
+  .heat-shimmer__canvas[data-refraction] {
+    display: none;
+  }
+  .ember-atmosphere__glow {
+    animation: none;
+    opacity: 0.63;
+  }
+}

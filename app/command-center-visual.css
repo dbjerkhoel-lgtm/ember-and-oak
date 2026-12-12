@@ -1,0 +1,977 @@
+/* Presentation only. All workspace controls and business rules stay in TSX. */
+.admin-app {
+  --charcoal: #24221d;
+  --espresso: #3c3025;
+  --ember: #ad542e;
+  --copper: #94623c;
+  --cream: #f1e7d7;
+  --gold: #b28a50;
+  --paper: #f6f1e8;
+  --ink: #302b24;
+  --muted: #756a5a;
+  --line: #c9baa366;
+  --shadow: 0 16px 42px #45331e0a;
+  background: #f2ecdf;
+  color: var(--ink);
+  font-family: "Segoe UI", Arial, sans-serif;
+  background-image: radial-gradient(#6d4c262b 0.45px, transparent 0.6px);
+  background-size: 7px 7px;
+}
+.admin-app *,
+.admin-app *::before,
+.admin-app *::after {
+  box-sizing: border-box;
+}
+.admin-app :is(button, a, input, textarea, select):focus-visible {
+  outline: 3px solid #b76339;
+  outline-offset: 4px;
+}
+.admin-app :is(button, input, textarea, select) {
+  font-family: inherit;
+}
+.admin-app button {
+  touch-action: manipulation;
+}
+.admin-app :is(h1, h2) {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+}
+.admin-app .admin-top {
+  min-height: 80px;
+  height: auto;
+  padding: 14px 30px;
+  background: #24221d;
+  border-bottom: 1px solid #a8814f55;
+  box-shadow: 0 6px 25px #211b140c;
+}
+.admin-app .admin-top .brand {
+  gap: 10px;
+}
+.admin-app .admin-top .brand-mark {
+  border-color: #9c744b;
+  color: #dd9d64;
+}
+.admin-app .admin-top .brand b {
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: 0.075em;
+}
+.admin-app .admin-top .brand small {
+  color: #b9a990;
+  letter-spacing: 0.18em;
+}
+.admin-app .admin-top select {
+  height: 44px;
+  max-width: 260px;
+  background: #353126;
+  border-color: #776448;
+  color: #f3e7d2;
+  padding-inline: 12px;
+}
+.admin-app .admin-top > div > span {
+  color: #c6b89f;
+  font-size: 8px;
+}
+.admin-app .admin-top > div > a {
+  color: #e2c6a2;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 9px;
+}
+.admin-app .admin-shell {
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+.admin-app .admin-side {
+  top: 80px;
+  height: calc(100svh - 80px);
+  background: #ebe3d5;
+  color: #44392b;
+  border-right: 1px solid #c2af8d66;
+  padding: 24px 15px 40px;
+  scrollbar-width: thin;
+  scrollbar-color: #bfae91 transparent;
+}
+.admin-app .owner-card {
+  padding: 8px 10px 25px;
+  border-color: #c7b69677;
+  gap: 12px;
+}
+.admin-app .owner-card > span {
+  background: #3a3024;
+  border: 1px solid #a58054;
+  color: #e9c99f;
+  font:
+    400 17px Georgia,
+    serif;
+  width: 42px;
+  height: 42px;
+}
+.admin-app .owner-card b {
+  font:
+    400 19px Georgia,
+    serif;
+}
+.admin-app .owner-card small {
+  color: #867258;
+  font-size: 10px;
+  margin-top: 3px;
+}
+.admin-app .admin-side nav {
+  margin-top: 27px;
+}
+.admin-app .admin-side nav > small {
+  color: #877353;
+  padding: 0 12px 9px;
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+.admin-app .admin-side nav button {
+  min-height: 45px;
+  padding: 0 12px;
+  color: #5c503f;
+  font-size: 12px;
+  border-radius: 2px;
+  margin-block: 2px;
+}
+.admin-app .admin-side nav button:hover {
+  background: #e0d4bf;
+  color: #32291e;
+}
+.admin-app .admin-side nav button.active {
+  background: #fcf7ed;
+  color: #834928;
+  box-shadow:
+    inset 2px 0 #b66c3c,
+    0 2px 8px #6d4b1c06;
+}
+.admin-app .admin-side nav button span {
+  background: #dfd1b9;
+  color: #6d5538;
+  min-width: 20px;
+  font-size: 9px;
+}
+.admin-app .admin-main {
+  padding: clamp(28px, 4vw, 60px);
+  min-width: 0;
+}
+.admin-app .workspace-head {
+  margin-bottom: 30px;
+  align-items: center;
+}
+.admin-app .workspace-head .eyebrow {
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: #a2693f;
+  margin-bottom: 13px;
+}
+.admin-app .workspace-head h1 {
+  font-size: clamp(43px, 4.4vw, 66px);
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  margin-bottom: 12px;
+}
+.admin-app .workspace-head > div > p:not(.eyebrow) {
+  font-size: 13px;
+  line-height: 1.7;
+  max-width: 620px;
+}
+.admin-app .button {
+  min-height: 46px;
+  border-radius: 2px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  padding: 0 18px;
+  transition: background 0.15s;
+}
+.admin-app .button:hover {
+  transform: none;
+}
+.admin-app .button.primary {
+  background: #a65833;
+  color: #fff7e8;
+}
+.admin-app .button.primary:hover {
+  background: #8b4427;
+}
+.admin-app .button.dark {
+  background: #302b23;
+  color: #f3e8d4;
+}
+.admin-app .button.ghost {
+  background: #fcf8f0;
+  border-color: #b9a48577;
+}
+.admin-app .v2-quick {
+  gap: 8px;
+  padding-bottom: 25px;
+  margin: 0;
+  border-bottom: 1px solid #c9baa377;
+}
+.admin-app .v2-quick h2 {
+  width: 100%;
+  font:
+    600 8px "Segoe UI",
+    sans-serif;
+  letter-spacing: 0.18em;
+  color: #917251;
+  margin-bottom: 6px;
+}
+.admin-app .v2-quick button {
+  min-height: 44px;
+  background: #fffaf0;
+  border-color: #c4b08e77;
+  color: #66513a;
+  padding: 0 14px;
+  font-size: 10px;
+  font-weight: 500;
+}
+.admin-app .v2-quick button svg {
+  color: #a0663c;
+  width: 14px;
+}
+.admin-app .metric-grid {
+  gap: 12px;
+  margin-top: 25px;
+}
+.admin-app .metric-grid button {
+  min-height: 172px;
+  padding: 22px;
+  background: #fffbf3;
+  border-color: #d3c6af;
+  box-shadow: 0 3px 14px #4b321305;
+  border-radius: 2px;
+}
+.admin-app .metric-grid button:hover {
+  border-color: #ac8556;
+  background: #fffdf8;
+}
+.admin-app .metric-grid button small {
+  font-size: 8px;
+  font-weight: 500;
+  color: #8b7354;
+  letter-spacing: 0.1em;
+  line-height: 1.6;
+}
+.admin-app .metric-grid button b {
+  font:
+    400 clamp(30px, 3vw, 45px)/1.1 Georgia,
+    serif;
+  margin: 18px 0 13px;
+  color: #3e3427;
+  overflow-wrap: anywhere;
+}
+.admin-app .metric-grid button span {
+  font-size: 10px;
+  color: #8d7c65;
+  line-height: 1.5;
+}
+.admin-app .metric-grid button svg {
+  width: 18px;
+  color: #b07849;
+}
+.admin-app
+  :is(
+    .panel,
+    .booking-grid article,
+    .record-cards > button,
+    .record-cards > article,
+    .finance-metrics article,
+    .settings-grid article,
+    .team-grid article,
+    .cms-grid form,
+    .media-grid figure,
+    .v2-product-grid article,
+    .customer-detail
+  ) {
+  background: #fffbf3;
+  border-color: #d3c6af;
+  border-radius: 2px;
+  box-shadow: 0 4px 20px #48351e04;
+}
+.admin-app .panel {
+  padding: 27px;
+}
+.admin-app .panel > header h2 {
+  font-size: 29px;
+  letter-spacing: -0.035em;
+}
+.admin-app .panel > header .eyebrow {
+  font-size: 8px;
+  font-weight: 500;
+  color: #a66b42;
+  letter-spacing: 0.17em;
+}
+.admin-app .panel > header button {
+  min-height: 44px;
+}
+.admin-app .v2-attention {
+  margin-top: 26px;
+  max-width: none;
+}
+.admin-app .attention-row {
+  min-height: 78px;
+  padding-block: 18px;
+  gap: 6px 15px;
+}
+.admin-app .attention-row b {
+  font-size: 12px;
+  font-weight: 500;
+}
+.admin-app .attention-row small {
+  font-size: 11px;
+  line-height: 1.55;
+}
+.admin-app .attention-row .status {
+  background: #eee3cf;
+  color: #8c6438;
+}
+.admin-app .attention-row.urgent {
+  border-left-color: #a85034;
+  padding-left: 13px;
+}
+.admin-app .status {
+  min-height: 26px;
+  padding: 5px 9px;
+  background: #ede4d2;
+  color: #7b6545;
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+  border: 1px solid #c7b49155;
+}
+.admin-app .v2-filters {
+  gap: 15px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+.admin-app .v2-filters label {
+  color: #937754;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+.admin-app
+  :is(
+    .field input,
+    .field select,
+    .field textarea,
+    .v2-filters input,
+    .v2-filters select,
+    .workspace-head select,
+    .media-grid input,
+    .mini-builder input,
+    .mini-builder textarea
+  ) {
+  background: #fffdf7;
+  color: #43392a;
+  border: 1px solid #c9b798;
+  border-radius: 2px;
+  min-height: 46px;
+  font-size: 14px;
+}
+.admin-app .field {
+  color: #8a7050;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  gap: 9px;
+}
+.admin-app .field input::placeholder,
+.admin-app .field textarea::placeholder {
+  color: #9b8b74;
+}
+.admin-app .table-wrap {
+  border-color: #d3c6af;
+  background: #fffbf3;
+  border-radius: 2px;
+}
+.admin-app th {
+  background: #ebe2d1;
+  color: #877151;
+  padding-block: 17px;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+.admin-app td {
+  padding-block: 17px;
+  font-size: 12px;
+  border-color: #e1d7c6;
+}
+.admin-app td button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid #c7b491;
+  color: #99613a;
+  font-size: 10px;
+  background: #fffaf0;
+}
+.admin-app .selected-row {
+  background: #f3e6cf;
+}
+.admin-app .segmented {
+  border-color: #c4ae8b;
+  background: #fffbf3;
+  flex-wrap: wrap;
+}
+.admin-app .segmented button {
+  min-height: 44px;
+  font-weight: 500;
+  color: #796146;
+}
+.admin-app .segmented button.active {
+  background: #4a3a29;
+  color: #fff7e7;
+}
+.admin-app .v2-product-grid {
+  gap: 15px;
+}
+.admin-app .v2-product-grid article {
+  padding: 12px;
+  gap: 15px;
+}
+.admin-app .v2-product-grid article h2 {
+  font-size: 23px;
+  line-height: 1.1;
+  margin: 8px 0;
+}
+.admin-app .v2-product-grid article img {
+  border-radius: 1px;
+}
+.admin-app .v2-product-grid article > div small {
+  font-weight: 500;
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+.admin-app .v2-product-grid article .button {
+  border-top: 1px solid #d1bda0;
+}
+.admin-app .kitchen-board {
+  gap: 14px;
+}
+.admin-app .kitchen-board > section {
+  background: #e6dcc9;
+  border: 1px solid #d0bfa0;
+  padding: 12px;
+  border-radius: 2px;
+}
+.admin-app .kitchen-board > section > header h2 {
+  color: #7f6240;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+}
+.admin-app .kitchen-board > section > header span {
+  background: #faf3e4;
+  color: #9a7650;
+}
+.admin-app .ticket {
+  background: #fffcf5;
+  border-top-width: 2px;
+  border-top-color: #b78853;
+  padding: 17px;
+  box-shadow: 0 3px 12px #5a3f1510;
+}
+.admin-app .ticket-head {
+  color: #61503b;
+  gap: 12px;
+  line-height: 1.5;
+}
+.admin-app .ticket p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.admin-app .ticket p em {
+  background: #f4e5c8;
+}
+.admin-app .ticket button {
+  min-height: 46px;
+  margin-top: 4px;
+  background: #3b3024;
+  color: #fff3df;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+.admin-app .record-cards h2 {
+  font-size: 27px;
+}
+.admin-app .record-cards > button.selected {
+  border-color: #ad7844;
+  box-shadow: inset 2px 0 #ad7844;
+}
+.admin-app .record-cards p,
+.admin-app .record-cards small {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.admin-app .schedule-list > article {
+  background: #fffbf3;
+  border-color: #d3c6af;
+  border-radius: 2px;
+}
+.admin-app .schedule-list h2 {
+  font-size: 27px;
+}
+.admin-app .schedule-list .actions button {
+  min-height: 44px;
+  font-weight: 500;
+  padding: 0 13px;
+}
+.admin-app .schedule-date {
+  color: #9a7040;
+}
+.admin-app .calendar-strip {
+  border-color: #d3c6af;
+  background: #fffbf3;
+}
+.admin-app .calendar-strip > div {
+  border-color: #dfd0b7;
+}
+.admin-app .calendar-strip span {
+  background: #a96b40;
+}
+.admin-app .availability-panel {
+  background: #eee4d2;
+}
+.admin-app .availability-list > div {
+  background: #fffbf3;
+  border-color: #d3c6af;
+}
+.admin-app .availability-list button {
+  min-height: 44px;
+  font-weight: 500;
+  color: #994d31;
+}
+.admin-app .v2-customer-list > button {
+  background: #fffbf3;
+  border-color: #d3c6af;
+  min-height: 92px;
+}
+.admin-app .v2-customer-list > button.selected {
+  border-color: #a77b49;
+  box-shadow: inset 2px 0 #a77b49;
+}
+.admin-app .v2-customer-list small {
+  font-weight: 500;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+.admin-app .linked-records button {
+  background: #faf3e5;
+  border-color: #d3c6af;
+  min-height: 48px;
+  gap: 15px;
+}
+.admin-app .note-box {
+  background: #f2e8d5;
+  border-left: 2px solid #bc945d;
+}
+.admin-app .finance-metrics article {
+  padding: 26px;
+}
+.admin-app .finance-metrics small {
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.admin-app .finance-metrics b {
+  font-size: 33px;
+  color: #5c4830;
+  overflow-wrap: anywhere;
+}
+.admin-app .team-grid button,
+.admin-app .media-grid button {
+  min-height: 44px;
+  padding-inline: 8px;
+  font-weight: 500;
+}
+.admin-app .team-grid article > span {
+  background: #eadeca;
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+.admin-app .safeguard {
+  background: #eee0c3;
+  border-left: 2px solid #b38a50;
+}
+.admin-app .permission-grid label {
+  background: #fffaf0;
+  border-color: #cfbea0;
+  min-height: 65px;
+}
+.admin-app .audit-list {
+  background: #fffbf3;
+  border-color: #d3c6af;
+}
+.admin-app .audit-list article {
+  border-color: #e0d3be;
+}
+.admin-app .audit-list small {
+  background: #f0e5d0;
+}
+.admin-app .record-drawer {
+  background: #f8f2e7;
+  color: #302b24;
+}
+.admin-app .record-drawer > header {
+  border-bottom: 1px solid #d7c7ab;
+  padding-bottom: 20px;
+  gap: 16px;
+}
+.admin-app .record-drawer > header h2 {
+  font-size: clamp(30px, 3.5vw, 47px);
+  line-height: 1.12;
+  margin-bottom: 0;
+}
+.admin-app .record-drawer > header button {
+  min-height: 44px;
+  min-width: 44px;
+  border-color: #cdbb9a;
+  background: #fffaf0;
+}
+.admin-app .record-drawer h3,
+.admin-app .drawer-scroll > h3 {
+  color: #9a744c;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  font-weight: 500;
+}
+.admin-app .record-drawer.v2-editor > header {
+  background: #2c281f;
+}
+.admin-app .record-drawer.v2-editor > header h2 {
+  font-size: 25px;
+  color: #ead5b4;
+}
+.admin-app .record-drawer.v2-editor > header button {
+  background: #3a3225;
+  border-color: #806747;
+  color: #f6ead5;
+}
+.admin-app .drawer-scroll {
+  background: #f8f2e7;
+}
+.admin-app .photo-editor,
+.admin-app .modifier-row,
+.admin-app .check-stack label {
+  background: #fffaf0;
+  border-color: #d3c6af;
+}
+.admin-app .photo-editor button,
+.admin-app .photo-editor select,
+.admin-app .modifier-row button {
+  min-height: 44px;
+}
+.admin-app .mini-builder button {
+  min-height: 44px;
+  background: #4b3927;
+}
+.admin-app .drawer-grid > div {
+  background: #f3e9d6;
+}
+.admin-app .history-line {
+  font-size: 11px;
+  line-height: 1.65;
+}
+.admin-app .actions {
+  gap: 9px;
+}
+.admin-app .settings-grid h2 {
+  font-size: 37px;
+}
+.admin-app .settings-grid .danger-zone {
+  background: #38251c !important;
+  border-color: #7c4b35;
+  color: #fae6cc;
+}
+@media (max-width: 1200px) {
+  .admin-app .admin-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .admin-app .admin-main {
+    padding: 32px;
+  }
+  .admin-app .v2-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .admin-app .admin-top {
+    min-height: 126px;
+    padding: 13px 18px;
+    gap: 10px 14px;
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  .admin-app .admin-top .brand b {
+    font-size: 18px;
+  }
+  .admin-app .admin-top .brand-mark {
+    display: none;
+  }
+  .admin-app .admin-top > button {
+    display: flex;
+    min-height: 44px;
+    height: auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 11px;
+    border-color: #796347;
+    color: #efdfc4;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+  }
+  .admin-app .admin-top > button svg {
+    width: 16px;
+  }
+  .admin-app .admin-top > div {
+    width: 100%;
+    gap: 8px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .admin-app .admin-top > div > span {
+    display: block;
+    grid-column: 1 / -1;
+    font-size: 7px;
+    letter-spacing: 0.1em;
+  }
+  .admin-app .admin-top > div > a {
+    display: inline-flex;
+    font-size: 8px;
+    padding-left: 11px;
+  }
+  .admin-app .admin-top select {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .admin-app .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-app .admin-side {
+    top: 170px;
+    height: calc(100svh - 170px);
+    width: min(300px, 90vw);
+    border-right-color: #b7a17f;
+    box-shadow: 16px 12px 50px #211b1426;
+    padding-bottom: 40px;
+  }
+  .admin-app .admin-main {
+    padding: 28px 20px 60px;
+  }
+  .admin-app .workspace-head {
+    gap: 20px;
+  }
+  .admin-app .workspace-head h1 {
+    font-size: 44px;
+  }
+  .admin-app .workspace-head > div > p:not(.eyebrow) {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .admin-app .v2-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-app .record-drawer {
+    width: min(650px, 100%);
+    max-width: 100vw;
+  }
+}
+@media (max-width: 600px) {
+  .admin-app .workspace-head {
+    margin-bottom: 25px;
+  }
+  .admin-app .workspace-head h1 {
+    font-size: 43px;
+    overflow-wrap: anywhere;
+  }
+  .admin-app .v2-quick {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding-bottom: 23px;
+  }
+  .admin-app .v2-quick button {
+    padding: 8px 10px;
+    min-height: 48px;
+    height: auto;
+    font-size: 10px;
+    line-height: 1.45;
+    justify-content: flex-start;
+  }
+  .admin-app .v2-quick button svg {
+    flex-shrink: 0;
+  }
+  .admin-app .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin-top: 23px;
+  }
+  .admin-app .metric-grid button {
+    padding: 16px 14px;
+    min-height: 163px;
+    min-width: 0;
+  }
+  .admin-app .metric-grid button small {
+    font-size: 7px;
+    letter-spacing: 0.06em;
+    line-height: 1.65;
+  }
+  .admin-app .metric-grid button b {
+    font-size: 32px;
+    margin: 15px 0 12px;
+  }
+  .admin-app .metric-grid button span {
+    font-size: 9px;
+  }
+  .admin-app .metric-grid button svg {
+    width: 14px;
+  }
+  .admin-app .panel {
+    padding: 21px 17px;
+  }
+  .admin-app .panel > header h2 {
+    font-size: 27px;
+  }
+  .admin-app .attention-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 11px;
+    min-height: 88px;
+  }
+  .admin-app .attention-row b {
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .admin-app .attention-row small {
+    font-size: 10px;
+    line-height: 1.55;
+  }
+  .admin-app .attention-row .status {
+    font-size: 7px;
+    padding: 4px 6px;
+  }
+  .admin-app .v2-product-grid,
+  .admin-app .finance-metrics,
+  .admin-app .booking-grid,
+  .admin-app .team-grid,
+  .admin-app .settings-grid,
+  .admin-app .cms-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-app .v2-product-grid article {
+    grid-template-columns: 88px minmax(0, 1fr);
+    padding: 12px;
+  }
+  .admin-app .v2-product-grid article h2 {
+    font-size: 23px;
+  }
+  .admin-app .v2-product-grid article .button {
+    min-height: 46px;
+  }
+  .admin-app .v2-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  .admin-app .v2-filters label:first-child {
+    min-width: 0;
+  }
+  .admin-app .v2-filters input,
+  .admin-app .v2-filters select {
+    width: 100%;
+  }
+  .admin-app .record-cards,
+  .admin-app .record-cards.compact,
+  .admin-app .kitchen-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-app .kitchen-board {
+    overflow: visible;
+  }
+  .admin-app .kitchen-board > section {
+    min-height: 140px;
+  }
+  .admin-app .ticket button {
+    min-height: 48px;
+  }
+  .admin-app .customer-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-app .schedule-list > article {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 16px;
+  }
+  .admin-app .schedule-list .actions {
+    gap: 7px;
+  }
+  .admin-app .schedule-list .actions button {
+    flex: 1 1 auto;
+    min-height: 46px;
+    justify-content: center;
+  }
+  .admin-app .record-drawer {
+    height: min(94svh, 100%);
+    padding: 24px 20px;
+  }
+  .admin-app .record-drawer > header h2 {
+    font-size: 31px;
+  }
+  .admin-app .record-drawer > header button {
+    flex-shrink: 0;
+  }
+  .admin-app .record-drawer.v2-editor {
+    height: 100svh;
+    padding: 0;
+  }
+  .admin-app .record-drawer .actions .button {
+    flex: 1 1 auto;
+    min-height: 46px;
+  }
+  .admin-app .drawer-scroll {
+    padding: 23px 18px 100px;
+  }
+  .admin-app .mini-builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-app .quote-lines > div {
+    gap: 18px;
+    font-size: 12px;
+  }
+  .admin-app .settings-grid article {
+    padding: 28px 23px;
+  }
+  .admin-app .settings-grid h2 {
+    font-size: 35px;
+  }
+  .admin-app .availability-list > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 360px) {
+  .admin-app .admin-main {
+    padding-inline: 14px;
+  }
+  .admin-app .admin-top {
+    padding-inline: 14px;
+  }
+  .admin-app .admin-top .brand b {
+    font-size: 16px;
+  }
+  .admin-app .metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-app * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto;
+  }
+}
