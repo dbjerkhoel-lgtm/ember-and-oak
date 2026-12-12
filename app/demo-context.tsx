@@ -302,6 +302,15 @@ export const packages = [
   },
 ];
 
+const samplePackage = packages.find((entry) => entry.id === "feast")!;
+export const sampleCateringPricing = {
+  guests: 86,
+  packageId: samplePackage.id,
+  packageName: samplePackage.name,
+  packageRate: samplePackage.rate,
+  options: ["Live-fire station", "Compostable serviceware", "Service team"],
+};
+
 export const initialState: DemoState = {
   schemaVersion: 4,
   menu: [
@@ -628,14 +637,11 @@ export const initialState: DemoState = {
       eventType: "Wedding",
       date: "2026-11-14",
       time: "17:00",
-      guests: 86,
-      packageId: "feast",
-      packageName: "Ember Feast",
-      packageRate: 42,
-      options: ["Live-fire station", "Compostable serviceware"],
+      ...sampleCateringPricing,
+      options: [...sampleCateringPricing.options],
       location: "Cedar & Stone Hall — fictional venue",
       notes: "Outdoor cocktail hour before dinner.",
-      estimate: 4178,
+      estimate: cateringEstimate(sampleCateringPricing),
       status: "Reviewing",
       createdAt: "2026-10-08T20:14:00.000Z",
     },
@@ -1195,6 +1201,24 @@ function restoreDemoState(saved: DemoState | undefined, clock = new Date()) {
       }
     }
     saved.seedClock = fresh.seedClock;
+  }
+  // Update the old fictional fixture in saved sessions before a quote is created.
+  const sample = saved.catering.find((request) => request.id === "CAT-208");
+  if (
+    sample?.customerId === "cus-avery" &&
+    sample.guests === 86 &&
+    sample.packageId === "feast" &&
+    sample.packageName === "Ember Feast" &&
+    sample.packageRate === 42 &&
+    (sample.estimate === 4178 || sample.estimate === 4087) &&
+    sample.options.length === 2 &&
+    sample.options.includes("Live-fire station") &&
+    sample.options.includes("Compostable serviceware") &&
+    !saved.quotes.some((quote) => quote.requestId === sample.id) &&
+    !saved.bookings.some((booking) => booking.requestId === sample.id)
+  ) {
+    sample.options = [...sampleCateringPricing.options];
+    sample.estimate = cateringEstimate(sample);
   }
   reconcileFoodLedger(saved);
   return saved;
