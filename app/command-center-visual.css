@@ -571,15 +571,60 @@
 .admin-app .finance-metrics article {
   padding: 26px;
 }
+.admin-app .finance-ledger .ledger-amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .admin-app .finance-metrics small {
   font-size: 8px;
   font-weight: 500;
   letter-spacing: 0.08em;
 }
+
+@media (max-width: 600px) {
+  .admin-app .finance-ledger table,
+  .admin-app .finance-ledger tbody {
+    display: block;
+    min-width: 0;
+  }
+  .admin-app .finance-ledger thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .admin-app .finance-ledger tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    padding: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .admin-app .finance-ledger tbody td {
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .admin-app .finance-ledger .ledger-record {
+    grid-area: 1 / 1;
+    font-weight: 800;
+  }
+  .admin-app .finance-ledger .ledger-amount {
+    grid-area: 1 / 2;
+    text-align: right;
+    font-weight: 800;
+  }
+  .admin-app .finance-ledger .ledger-note {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+}
 .admin-app .finance-metrics b {
-  font-size: 33px;
+  font-size: clamp(24px, 2.4vw, 33px);
   color: #5c4830;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .admin-app .team-grid button,
 .admin-app .media-grid button {
@@ -974,4 +1019,56 @@
     transition: none !important;
     scroll-behavior: auto;
   }
+}
+
+/* Operational fixes: fit all five kitchen stages and keep editor actions readable. */
+.admin-app .kitchen-board {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: visible;
+  gap: 12px;
+}
+.admin-app .kitchen-board > section, .admin-app .ticket { min-width: 0; }
+.admin-app .kitchen-board > section { padding: 9px; }
+.admin-app .kitchen-board > section > header { gap: 6px; padding-inline: 4px; }
+.admin-app .kitchen-board > section > header h2 { overflow-wrap: anywhere; }
+.admin-app .ticket { padding: 12px; }
+.admin-app .ticket-head { flex-wrap: wrap; gap: 4px 8px; }
+.admin-app .ticket p { overflow-wrap: anywhere; }
+.admin-app .ticket button { height: auto; padding: 10px 8px; line-height: 1.5; }
+.admin-app .quote-composer .quote-draft-line {
+  border: 1px solid #d3c6af;
+  background: #fffbf3;
+  padding: 17px;
+  margin-bottom: 12px;
+}
+.admin-app .quote-draft-line footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.admin-app .quote-draft-line footer .button { min-height: 44px; }
+.admin-app .quote-composer .drawer-total { margin-top: 22px; gap: 18px; }
+.admin-app .booking-grid .actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid #c7b491;
+  border-radius: 2px;
+  background: #fffaf0;
+  color: #815b35;
+  font-size: 10px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.admin-app .booking-grid .actions button svg { width: 16px; height: 16px; }
+@media (max-width: 1199px) and (min-width: 861px) {
+  .admin-app .kitchen-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) and (min-width: 601px) {
+  .admin-app .kitchen-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .admin-app .kitchen-board { grid-template-columns: minmax(0, 1fr); }
+  .admin-app .ticket { padding: 16px; }
+  .admin-app .quote-draft-line { padding: 15px; }
+  .admin-app .quote-composer .field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

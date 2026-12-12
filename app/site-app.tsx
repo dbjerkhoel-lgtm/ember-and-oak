@@ -1,7 +1,8 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element, @next/next/no-location-assign-relative-destination, @typescript-eslint/no-unused-vars */
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
@@ -18,13 +19,22 @@ import {
   X,
 } from "lucide-react";
 import {
+  CartLine,
   CateringRequest,
   DemoState,
   formatMoney,
   MenuItem,
+  Order,
   OrderStatus,
   orderTransitions,
   packages,
+  QuoteLine,
+  quoteLinesForRequest,
+  cateringQuoteTaxRate,
+  defaultTruckAnnouncement,
+  demoDate,
+  sampleCateringDate,
+  upcomingStops,
   quoteAmount,
   useDemo,
 } from "./demo-context";
@@ -61,13 +71,26 @@ const dateText = (d: string) =>
   });
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}`;
 
+function scheduleAnnouncement(state: DemoState) {
+  if (state.cms.announcement !== defaultTruckAnnouncement) return state.cms.announcement;
+  const next = upcomingStops(state.stops)[0];
+  if (!next) return "";
+  if (
+    next.id === "stop-river" && next.date === demoDate() &&
+    next.name === "Riverlight Market" && next.start === "17:00" && next.end === "21:00"
+  ) return defaultTruckAnnouncement;
+  return `${dateText(next.date)} · ${next.name} · ${next.start}–${next.end}`;
+}
+
 export default function SiteApp() {
   const path = usePathname();
   const { toast } = useDemo();
+  const [cateringGuideSlot, setCateringGuideSlot] = useState<HTMLDivElement | null>(null);
   let page: React.ReactNode;
   if (path === "/menu") page = <MenuPage />;
   else if (path === "/order") page = <OrderPage />;
-  else if (path === "/catering") page = <CateringPage />;
+  else if (path === "/catering")
+    page = <CateringPage guideSlotRef={setCateringGuideSlot} />;
   else if (path === "/events") page = <EventsPage />;
   else if (path === "/find-us") page = <FindPage />;
   else if (path === "/our-story") page = <StoryPage />;
@@ -80,7 +103,7 @@ export default function SiteApp() {
     <>
       <HitsBar />
       {page}
-      <GuidedJourneys />
+      <GuidedJourneys cateringSlot={cateringGuideSlot} />
       {toast && (
         <output className="toast" aria-live="polite">
           <Check size={18} />
@@ -135,6 +158,7 @@ function PublicShell({
 }) {
   const { state } = useDemo();
   const [open, setOpen] = useState(false);
+  const announcement = scheduleAnnouncement(state);
   return (
     <div className="public-site">
       <header className="site-header">
@@ -165,13 +189,13 @@ function PublicShell({
             ))}
           <a className="nav-order" href="/order">
             <ShoppingBag size={15} />
-            Order<span>{state.cart.length || ""}</span>
+            Order{state.cart.length > 0 && <span>{state.cart.length}</span>}
           </a>
         </nav>
       </header>
-      {state.cms.announcement && (
+      {announcement && (
         <a className="announcement" href="/find-us">
-          {state.cms.announcement}
+          {announcement}
           <ArrowRight size={15} />
         </a>
       )}
@@ -218,7 +242,7 @@ function HomePage() {
       .filter((x) => x.featured && x.available && x.status === "Published")
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .slice(0, 3),
-    next = state.stops.find((x) => x.published && x.status === "Published");
+    next = upcomingStops(state.stops)[0];
   const heroImage =
     state.cms.heroImage === "/hero-truck.png"
       ? "/hero-truck-light.webp"
@@ -227,7 +251,7 @@ function HomePage() {
     <PublicShell active="/">
       <LightingIntro
         image="/hero-truck-light.webp"
-        announcement={state.cms.announcement}
+        announcement={scheduleAnnouncement(state)}
         grate="/grate-light.webp"
       />
       <main>
@@ -299,7 +323,6 @@ function HomePage() {
             </a>
           </header>
           <div className="food-grid ember-food-grid">
-            <EmberAtmosphere />
             {featured.map((item, i) => (
               <a
                 className={i === 0 ? "food-card large" : "food-card"}
@@ -318,6 +341,7 @@ function HomePage() {
                   ) : (
                     <div className="food-texture" />
                   )}
+                  <EmberAtmosphere density={i === 0 ? "full" : "low"} />
                 </div>
                 <div>
                   <small>{item.category}</small>
@@ -700,34 +724,34 @@ function OrderPage() {
   const { state, cartSubtotal, cartTotal, updateCart, removeCart, placeOrder } =
     useDemo();
   const params = useSearchParams();
+  const orderStops = upcomingStops(state.stops).filter(
+    (stop) => stop.ordering && !stop.paused && stop.availability !== "Sold Out",
+  );
   const [form, setForm] = useState({
     name: "",
     email: "",
     phone: "",
-    locationId:
-      params.get("location") ||
-      state.stops.find(
-        (x) => x.ordering && x.published && x.status === "Published",
-      )?.id ||
-      "",
+    locationId: params.get("location") || "",
     pickupWindow: "",
     notes: "",
   });
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const selectedStop = state.stops.find((x) => x.id === form.locationId);
+  const ordered = state.orders.find((order) => order.id === done);
+  const selectedStop = orderStops.find((stop) => stop.id === (form.locationId || orderStops[0]?.id));
   const openWindows = (selectedStop?.pickupWindows || []).filter(
     (w) =>
       state.orders.filter(
         (o) =>
           o.locationId === selectedStop?.id &&
+          (o.pickupDate ?? selectedStop?.date) === selectedStop?.date &&
           o.pickupWindow === w.label &&
           o.status !== "Cancelled",
       ).length < w.capacity,
   );
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const result = placeOrder(form);
+    const result = placeOrder({ ...form, locationId: selectedStop?.id || "" });
     if (!result.ok) {
       setError(result.message);
       return;
@@ -749,6 +773,7 @@ function OrderPage() {
               Order <b>{done}</b> is now visible in the Owner Command Center.
               Nothing was charged or sent.
             </p>
+            {ordered && <OrderRecordDetails order={ordered} stops={state.stops} />}
             <div className="success-actions">
               <a className="button primary" href={`/track-order?ref=${done}`}>
                 TRACK ORDER
@@ -796,12 +821,7 @@ function OrderPage() {
                   <article key={line.id}>
                     <div>
                       <h3>{line.name}</h3>
-                      <p>
-                        {line.options.map((o) => o.value).join(" · ")}
-                        {line.addons.length
-                          ? ` · ${line.addons.map((a) => a.label).join(" · ")}`
-                          : ""}
-                      </p>
+                      {orderModifiers(line) && <p>{orderModifiers(line)}</p>}
                       {line.notes && <small>“{line.notes}”</small>}
                     </div>
                     <div className="cart-actions">
@@ -840,32 +860,23 @@ function OrderPage() {
               <label className="field">
                 Pickup location
                 <select
-                  value={form.locationId}
+                  value={selectedStop?.id || ""}
                   onChange={(e) =>
-                    setForm({ ...form, locationId: e.target.value })
+                    setForm({ ...form, locationId: e.target.value, pickupWindow: "" })
                   }
                   required
                 >
                   <option value="">Choose a stop</option>
-                  {state.stops
-                    .filter(
-                      (x) =>
-                        x.published &&
-                        x.status === "Published" &&
-                        x.ordering &&
-                        !x.paused &&
-                        x.availability !== "Sold Out",
-                    )
-                    .map((s) => (
+                  {orderStops.map((s) => (
                       <option value={s.id} key={s.id}>
                         {s.name} · {dateText(s.date)}
                       </option>
                     ))}
                 </select>
               </label>
-              {selectedStop?.paused && (
+              {!orderStops.length && (
                 <p className="form-error">
-                  Ordering is temporarily paused at this stop.
+                  No upcoming stops are currently accepting pickup orders.
                 </p>
               )}
               <label className="field">
@@ -961,16 +972,21 @@ function OrderPage() {
   );
 }
 
-function CateringPage() {
+function CateringPage({
+  guideSlotRef,
+}: {
+  guideSlotRef: (node: HTMLDivElement | null) => void;
+}) {
   const { state, submitCatering } = useDemo();
   const [step, setStep] = useState(1);
   const [done, setDone] = useState("");
+  const requested = state.catering.find((request) => request.id === done);
   const [form, setForm] = useState({
     name: "",
     email: "",
     phone: "",
     eventType: "Wedding",
-    date: "2026-11-14",
+    date: sampleCateringDate(),
     time: "17:00",
     guests: 80,
     packageId: "feast",
@@ -990,11 +1006,13 @@ function CateringPage() {
   };
   const pack = packages.find((x) => x.id === form.packageId)!;
   const dateAvailability = state.availability.find((x) => x.date === form.date);
-  const estimate =
-    form.guests * pack.rate +
-    (form.options.includes("Live-fire station") ? 475 : 0) +
-    (form.options.includes("Dessert bites") ? form.guests * 6 : 0) +
-    (form.options.includes("Service team") ? 640 : 0);
+  const estimateLines = quoteLinesForRequest({
+    packageName: pack.name,
+    packageRate: pack.rate,
+    guests: form.guests,
+    options: form.options,
+  });
+  const estimate = quoteAmount({ lines: estimateLines, taxRate: cateringQuoteTaxRate });
   const valid =
     step === 1
       ? !!form.eventType
@@ -1026,7 +1044,7 @@ function CateringPage() {
       return;
     }
     setStep(step + 1);
-    tourEmit("catering-step");
+    if (step === 6) tourEmit("catering-review");
   };
   const sample = () => {
     const details = {
@@ -1034,7 +1052,7 @@ function CateringPage() {
       email: "avery@example.test",
       phone: "(555) 014-0228",
       eventType: "Wedding",
-      date: "2026-11-14",
+      date: sampleCateringDate(),
       time: "17:00",
       guests: 86,
       packageId: "feast",
@@ -1097,6 +1115,7 @@ function CateringPage() {
               Request <b>{done}</b> is now in the Owner Command Center. The
               estimate is illustrative, not a confirmed quote.
             </p>
+            {requested && <CateringRecordDetails record={requested} />}
             <div className="success-actions">
               <a className="button primary" href={`/track-booking?ref=${done}`}>
                 TRACK REQUEST
@@ -1129,6 +1148,7 @@ function CateringPage() {
             <progress value={step} max="7" />
           </div>
           <div className="builder-card" data-tour="catering-builder">
+            <div className="catering-guide-slot" ref={guideSlotRef} />
             {step === 1 && (
               <>
                 <Step
@@ -1209,7 +1229,8 @@ function CateringPage() {
                     type="range"
                     min="15"
                     max="250"
-                    step="5"
+                    step="1"
+                    aria-label="Guest count"
                     value={form.guests}
                     onChange={(e) =>
                       updateForm("guests", Number(e.target.value))
@@ -1334,26 +1355,7 @@ function CateringPage() {
                   title="Review your gathering."
                   copy="This is an indicative estimate; the owner creates the confirmed itemized quote."
                 />
-                <div className="review-grid">
-                  <Review
-                    label="Event"
-                    value={`${form.eventType} · ${form.guests} guests`}
-                  />
-                  <Review
-                    label="When"
-                    value={`${dateText(form.date)} · ${form.time}`}
-                  />
-                  <Review label="Package" value={pack.name} />
-                  <Review
-                    label="Options"
-                    value={form.options.join(", ") || "None"}
-                  />
-                  <Review label="Location" value={form.location} />
-                  <Review
-                    label="Estimate"
-                    value={`${formatMoney(estimate)} · before final scope`}
-                  />
-                </div>
+                <CateringRecordDetails record={{ ...form, packageName: pack.name, estimate }} />
                 <p className="demo-notice">
                   <Sparkles />
                   No real messages, deposits or reservations are created.
@@ -1364,7 +1366,10 @@ function CateringPage() {
               {step > 1 && (
                 <button
                   className="button ghost"
-                  onClick={() => setStep(step - 1)}
+                  onClick={() => {
+                    setStep(step - 1);
+                    if (step === 7) tourEmit("catering-edit");
+                  }}
                 >
                   BACK
                 </button>
@@ -1383,11 +1388,14 @@ function CateringPage() {
           <aside className="estimate-aside">
             <p className="eyebrow ember">INDICATIVE ESTIMATE</p>
             <b>{formatMoney(estimate)}</b>
-            <span>Estimated before tax and final event scope</span>
+            <span>Fictional estimate, subject to final event scope</span>
             <ul>
-              <li>{form.guests} guests</li>
-              <li>{pack.name}</li>
-              <li>{form.options.length} selected option(s)</li>
+              {estimateLines.map((line) => (
+                <li key={line.id}>
+                  {line.label} · {formatMoney(line.qty * line.unit)}
+                </li>
+              ))}
+              <li>Tax · {formatMoney(estimate - quoteAmount({ lines: estimateLines, taxRate: 0 }))}</li>
             </ul>
           </aside>
         </section>
@@ -1416,8 +1424,76 @@ function Review({ label, value }: { label: string; value: string }) {
   );
 }
 
+function orderModifiers(line: Pick<CartLine, "options" | "addons">) {
+  return [
+    ...line.options.map((option) => option.value),
+    ...line.addons.map((addon) => addon.label),
+  ].join(" · ");
+}
+
+function OrderRecordDetails({ order, stops }: { order: Order; stops: DemoState["stops"] }) {
+  const stop = stops.find((entry) => entry.id === order.locationId);
+  const pickupDate = order.pickupDate || stop?.date;
+  return (
+    <div className="record-summary">
+      <div className="review-grid">
+        <Review label="Pickup location" value={order.pickupLocation || stop?.name || "Unavailable"} />
+        <Review label="Pickup date" value={pickupDate ? dateText(pickupDate) : "Unavailable"} />
+        <Review label="Pickup window" value={order.pickupWindow} />
+        <Review label="Name" value={order.customerName} />
+        <Review label="Email" value={order.email} />
+        <Review label="Phone" value={order.phone} />
+        {order.notes && <Review label="Order note" value={order.notes} />}
+      </div>
+      <div className="ticket-lines">
+        {order.lines.map((line) => {
+          const adjustments = [...line.options, ...line.addons];
+          const unit = adjustments.reduce((price, addition) => price + addition.price, line.unitPrice);
+          return (
+            <div key={line.id}>
+              <b>{line.quantity}× {line.name}</b>
+              {orderModifiers(line) && <span>{orderModifiers(line)}</span>}
+              {line.notes && <small>NOTE · {line.notes}</small>}
+              <strong>{formatMoney(unit * line.quantity)}</strong>
+            </div>
+          );
+        })}
+      </div>
+      <div className="totals">
+        <p><span>Subtotal</span><b>{formatMoney(order.subtotal)}</b></p>
+        <p><span>Tax</span><b>{formatMoney(order.tax)}</b></p>
+        <p className="grand"><span>Total</span><b>{formatMoney(order.total)}</b></p>
+      </div>
+    </div>
+  );
+}
+
+type CateringDetails = Pick<CateringRequest,
+  "eventType" | "date" | "time" | "guests" | "packageName" | "options" |
+  "location" | "name" | "email" | "phone" | "notes" | "estimate"
+>;
+
+function CateringRecordDetails({ record }: { record: CateringDetails }) {
+  return (
+    <div className="review-grid record-summary">
+      <Review label="Event" value={record.eventType} />
+      <Review label="When" value={`${dateText(record.date)} · ${record.time}`} />
+      <Review label="Guests" value={String(record.guests)} />
+      <Review label="Package" value={record.packageName} />
+      <Review label="Options" value={record.options.join(", ") || "None"} />
+      <Review label="Location" value={record.location} />
+      <Review label="Contact name" value={record.name} />
+      <Review label="Email" value={record.email} />
+      <Review label="Phone" value={record.phone} />
+      <Review label="Indicative estimate" value={formatMoney(record.estimate)} />
+      <Review label="Notes" value={record.notes || "No additional notes."} />
+    </div>
+  );
+}
+
 function EventsPage() {
   const { state } = useDemo();
+  const stops = upcomingStops(state.stops);
   return (
     <PublicShell active="/events">
       <main>
@@ -1434,9 +1510,8 @@ function EventsPage() {
               <h2>The next sparks.</h2>
             </div>
           </header>
-          {state.stops
-            .filter((x) => x.published)
-            .map((stop) => (
+          {!stops.length && <p>There are no upcoming public truck stops.</p>}
+          {stops.map((stop) => (
               <article key={stop.id}>
                 <time>
                   <b>
@@ -1494,10 +1569,9 @@ function EventsPage() {
 
 function FindPage() {
   const { state } = useDemo();
-  const [selected, setSelected] = useState(
-    state.stops.find((x) => x.published)?.id || "",
-  );
-  const stop = state.stops.find((x) => x.id === selected);
+  const [selected, setSelected] = useState("");
+  const stops = upcomingStops(state.stops);
+  const stop = stops.find((entry) => entry.id === selected) || stops[0];
   return (
     <PublicShell active="/find-us">
       <main>
@@ -1518,11 +1592,9 @@ function FindPage() {
             <small>FICTIONAL SCHEDULE VIEW</small>
           </div>
           <div className="stop-list">
-            {state.stops
-              .filter((x) => x.published)
-              .map((s) => (
+            {stops.map((s) => (
                 <button
-                  className={selected === s.id ? "active" : ""}
+                  className={stop?.id === s.id ? "active" : ""}
                   onClick={() => setSelected(s.id)}
                   key={s.id}
                 >
@@ -1534,6 +1606,7 @@ function FindPage() {
                   <small>{s.availability}</small>
                 </button>
               ))}
+            {!stops.length && <p>No upcoming public stops are scheduled.</p>}
           </div>
           {stop && (
             <aside className="stop-detail">
@@ -1767,6 +1840,7 @@ function TrackOrderPage() {
               <Review
                 label="Location"
                 value={
+                  order.pickupLocation ||
                   state.stops.find((x) => x.id === order.locationId)?.name ||
                   "Truck stop"
                 }
@@ -1962,6 +2036,7 @@ function AdminPage() {
   const [mobile, setMobile] = useState(false);
   const [record, setRecord] = useState(params.get("record") || "");
   const select = (next: string, id = "") => {
+    const changedWorkspace = next !== workspace;
     setWorkspace(next);
     setRecord(id);
     setMobile(false);
@@ -1970,6 +2045,9 @@ function AdminPage() {
       "",
       `/admin?workspace=${encodeURIComponent(next)}${id ? `&record=${encodeURIComponent(id)}` : ""}`,
     );
+    if (changedWorkspace) {
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    }
   };
   const visible = groups
     .map((g) => ({
@@ -2128,9 +2206,9 @@ function AdminWorkspace({
   if (name === "Catering Requests")
     return <CateringAdmin record={record} select={select} />;
   if (name === "Quotes") return <Quotes record={record} select={select} />;
-  if (name === "Event Bookings") return <V2Bookings record={record} />;
-  if (name === "Truck Schedule") return <V2Schedule />;
-  if (name === "Menu & Products") return <V2Menu />;
+  if (name === "Event Bookings") return <V2Bookings key={record} record={record} />;
+  if (name === "Truck Schedule") return <V2Schedule key={record} record={record} />;
+  if (name === "Menu & Products") return <V2Menu key={record} record={record} />;
   if (name === "Customers")
     return <V2Customers record={record} select={select} />;
   if (name === "Finances") return <Finances />;
@@ -2330,35 +2408,7 @@ function Orders({
           title={`${chosen.id} · ${chosen.status}`}
           close={() => select("Orders")}
         >
-          <p>
-            {chosen.customerName} · {chosen.email} · {chosen.phone}
-          </p>
-          <div className="ticket-lines">
-            {chosen.lines.map((l) => (
-              <div key={l.id}>
-                <b>
-                  {l.quantity}× {l.name}
-                </b>
-                <span>
-                  {l.options.map((x) => x.value).join(" · ")}{" "}
-                  {l.addons.map((x) => `+ ${x.label}`).join(" · ")}
-                </span>
-                {l.notes && <small>NOTE · {l.notes}</small>}
-                <strong>
-                  {formatMoney(
-                    (l.unitPrice +
-                      l.options.reduce((s, x) => s + x.price, 0) +
-                      l.addons.reduce((s, x) => s + x.price, 0)) *
-                      l.quantity,
-                  )}
-                </strong>
-              </div>
-            ))}
-          </div>
-          <div className="drawer-total">
-            <span>Total snapshot</span>
-            <b>{formatMoney(chosen.total)}</b>
-          </div>
+          <OrderRecordDetails order={chosen} stops={state.stops} />
           <h3>NEXT VALID ACTIONS</h3>
           <div className="actions">
             {orderTransitions(chosen.status).map((next) => (
@@ -2366,8 +2416,8 @@ function Orders({
                 data-tour="tour-status-action"
                 className="button primary"
                 onClick={() => {
-                  advanceOrder(chosen.id, next);
-                  tourEmit("order-status");
+                  const result = advanceOrder(chosen.id, next);
+                  if (result.ok) tourEmit("order-status", { recordId: chosen.id });
                 }}
                 key={next}
               >
@@ -2431,8 +2481,7 @@ function Kitchen() {
                         {l.quantity}× {l.name}
                       </strong>
                       <span>
-                        {l.options.map((x) => x.value).join(" · ")}{" "}
-                        {l.addons.map((x) => `+${x.label}`).join(" · ")}
+                        {orderModifiers(l)}
                       </span>
                       {l.notes && <em>{l.notes}</em>}
                     </p>
@@ -2449,9 +2498,10 @@ function Kitchen() {
                   </small>
                   {orderTransitions(o.status)[0] && (
                     <button
-                      onClick={() =>
-                        advanceOrder(o.id, orderTransitions(o.status)[0])
-                      }
+                      onClick={() => {
+                        const result = advanceOrder(o.id, orderTransitions(o.status)[0]);
+                        if (result.ok) tourEmit("order-status", { recordId: o.id });
+                      }}
                     >
                       MOVE TO {orderTransitions(o.status)[0].toUpperCase()}
                     </button>
@@ -2510,24 +2560,7 @@ function CateringAdmin({
           title={`${chosen.id} · ${chosen.eventType}`}
           close={() => select("Catering Requests")}
         >
-          <div className="drawer-grid">
-            <Review
-              label="Customer"
-              value={`${chosen.name} · ${chosen.email}`}
-            />
-            <Review
-              label="When"
-              value={`${dateText(chosen.date)} · ${chosen.time}`}
-            />
-            <Review label="Guests" value={String(chosen.guests)} />
-            <Review label="Package" value={chosen.packageName} />
-            <Review
-              label="Options"
-              value={chosen.options.join(", ") || "None"}
-            />
-            <Review label="Location" value={chosen.location} />
-          </div>
-          <p className="note-box">{chosen.notes || "No additional notes."}</p>
+          <CateringRecordDetails record={chosen} />
           <div className="actions">
             <button
               className="button ghost"
@@ -2578,10 +2611,28 @@ function Quotes({
   record: string;
   select: (w: string, id?: string) => void;
 }) {
-  const { state, mutate, reviseQuote, approveQuote, convertBooking } =
+  const { state, mutate, reviseQuote, approveQuote, convertBooking, saveQuote, allowed } =
     useDemo();
-  const chosen = state.quotes.find((x) => x.id === record) || state.quotes[0];
+  const chosen = state.quotes.find((x) => x.id === record);
+  const availableRequests = state.catering.filter(
+    (request) => !state.quotes.some((quote) => quote.requestId === request.id),
+  );
+  const [requestId, setRequestId] = useState(availableRequests[0]?.id || "");
+  const [draftLines, setDraftLines] = useState<QuoteLine[]>(() =>
+    availableRequests[0] ? quoteLinesForRequest(availableRequests[0]) : [],
+  );
   const [notice, setNotice] = useState("");
+  const request = availableRequests.find((item) => item.id === requestId);
+  const validDraft = !!request && draftLines.length > 0 && draftLines.every(
+    (line) => line.label.trim() && Number.isFinite(line.qty) && line.qty > 0 && Number.isFinite(line.unit) && line.unit >= 0,
+  );
+  const openNew = () => {
+    const first = availableRequests[0];
+    setRequestId(first?.id || "");
+    setDraftLines(first ? quoteLinesForRequest(first) : []);
+    setNotice("");
+    select("Quotes", "new");
+  };
   const send = (id: string) =>
     mutate((s) => {
       const q = s.quotes.find((x) => x.id === id)!;
@@ -2603,7 +2654,13 @@ function Quotes({
       <WorkspaceHeader
         title="Quotes"
         intro="Draft, revise and lock the exact version a fictional customer approves."
-      />
+      >
+        {allowed("Quotes", "Create") && (
+          <button className="button primary" onClick={openNew}>
+            <Plus /> NEW CATERING QUOTE
+          </button>
+        )}
+      </WorkspaceHeader>
       <div className="record-cards compact">
         {state.quotes.length ? (
           state.quotes.map((q) => {
@@ -2638,6 +2695,89 @@ function Quotes({
           </div>
         )}
       </div>
+      {record === "new" && allowed("Quotes", "Create") && (
+        <RecordDrawer title="New Catering Quote" close={() => select("Quotes")}>
+          {availableRequests.length ? (
+            <form
+              className="quote-composer"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!validDraft || !request) return;
+                const id = saveQuote(request.id, draftLines);
+                if (id) select("Quotes", id);
+              }}
+            >
+              <p className="footnote">Choose a catering request, review its itemized pricing, and save a draft. Nothing is sent or charged.</p>
+              <label className="field">
+                Catering request
+                <select
+                  value={requestId}
+                  onChange={(event) => {
+                    const selected = availableRequests.find((item) => item.id === event.target.value);
+                    setRequestId(event.target.value);
+                    setDraftLines(selected ? quoteLinesForRequest(selected) : []);
+                  }}
+                >
+                  {availableRequests.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.id} · {item.name} · {item.eventType}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {request && (
+                <p className="note-box">
+                  {request.guests} guests · {request.packageName}<br />
+                  {dateText(request.date)} · {request.time} · {request.location}
+                </p>
+              )}
+              <h3>ITEMIZED QUOTE</h3>
+              <div className="quote-draft-lines">
+                {draftLines.map((line, index) => (
+                  <section key={line.id} className="quote-draft-line">
+                    <label className="field">
+                      Item description
+                      <input aria-label={`Item description ${index + 1}`} required value={line.label} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, label: event.target.value } : item))} />
+                    </label>
+                    <div className="field-pair">
+                      <label className="field">
+                        Quantity
+                        <input aria-label={`Quantity ${index + 1}`} type="number" min="1" step="1" required value={line.qty} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, qty: Number(event.target.value) } : item))} />
+                      </label>
+                      <label className="field">
+                        Price each
+                        <input aria-label={`Price each ${index + 1}`} type="number" min="0" step="0.01" required value={line.unit} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, unit: Number(event.target.value) } : item))} />
+                      </label>
+                    </div>
+                    <footer>
+                      <b>{formatMoney(line.qty * line.unit)}</b>
+                      <button type="button" className="button ghost" aria-label={`Remove quote line ${index + 1}`} onClick={() => setDraftLines((current) => current.filter((_, i) => i !== index))}>REMOVE</button>
+                    </footer>
+                  </section>
+                ))}
+              </div>
+              <button type="button" className="button ghost" onClick={() => setDraftLines((current) => [...current, { id: uid("line"), label: "", qty: 1, unit: 0, type: "service" }])}>
+                <Plus /> ADD LINE ITEM
+              </button>
+              <div className="drawer-total">
+                <span>Quote total</span>
+                <b>{formatMoney(quoteAmount({ lines: draftLines, taxRate: cateringQuoteTaxRate }))}</b>
+              </div>
+              <div className="actions">
+                <button type="button" className="button ghost" onClick={() => select("Quotes")}>CANCEL</button>
+                <button type="submit" className="button primary" disabled={!validDraft}>SAVE DRAFT QUOTE</button>
+              </div>
+              <p className="footnote">Quotes are not revenue. Save first, then simulate sending when you are ready.</p>
+            </form>
+          ) : (
+            <div className="empty-state">
+              <h2>Every request already has a quote.</h2>
+              <p>Open an existing quote to revise it, or review the catering requests for the next event.</p>
+              <button className="button primary" onClick={() => select("Catering Requests")}>VIEW CATERING REQUESTS</button>
+            </div>
+          )}
+        </RecordDrawer>
+      )}
       {chosen && (
         <RecordDrawer
           title={`${chosen.id} · Version ${chosen.version}`}
@@ -3192,27 +3332,27 @@ function Finances() {
           <span>Booked, not yet collected</span>
         </article>
       </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Type</th>
-              <th>Channel</th>
-              <th>Record</th>
-              <th>Note</th>
-              <th>Amount</th>
+      <div className="table-wrap finance-ledger">
+        <table aria-label="Transaction ledger" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader">Date</th>
+              <th role="columnheader">Type</th>
+              <th role="columnheader">Channel</th>
+              <th role="columnheader">Record</th>
+              <th role="columnheader">Note</th>
+              <th role="columnheader">Amount</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {items.map((t) => (
-              <tr key={t.id}>
-                <td>{t.date}</td>
-                <td>{t.type}</td>
-                <td>{t.channel}</td>
-                <td>{t.recordId}</td>
-                <td>{t.note}</td>
-                <td className={t.amount < 0 ? "negative" : ""}>
+              <tr key={t.id} role="row">
+                <td role="cell">{t.date}</td>
+                <td role="cell">{t.type}</td>
+                <td role="cell">{t.channel}</td>
+                <td role="cell" className="ledger-record">{t.recordId}</td>
+                <td role="cell" className="ledger-note">{t.note}</td>
+                <td role="cell" className={t.amount < 0 ? "ledger-amount negative" : "ledger-amount"}>
                   {formatMoney(t.amount)}
                 </td>
               </tr>
@@ -3751,12 +3891,26 @@ function RecordDrawer({
   close: () => void;
   children: React.ReactNode;
 }) {
+  const drawerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if ((document.activeElement as HTMLElement | null)?.closest(".tour")) return;
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'));
+      const drawer = drawerRef.current;
+      if (!drawer || dialogs.at(-1) !== drawer) return;
+      event.preventDefault();
+      close();
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [close]);
   return (
     <div
       className="drawer-backdrop"
       onMouseDown={(e) => e.currentTarget === e.target && close()}
     >
-      <aside className="record-drawer" role="dialog" aria-modal="true">
+      <aside ref={drawerRef} className="record-drawer" role="dialog" aria-modal="true" aria-label={title}>
         <header>
           <h2>{title}</h2>
           <button onClick={close} aria-label="Close">
@@ -3878,7 +4032,7 @@ function persistTourState(next: TourState) {
   } catch {}
   return next;
 }
-function GuidedJourneys() {
+function GuidedJourneys({ cateringSlot }: { cateringSlot: HTMLDivElement | null }) {
   const path = usePathname();
   const [chooser, setChooser] = useState(false);
   const [tour, setTour] = useState<TourState>({
@@ -4043,11 +4197,12 @@ function GuidedJourneys() {
             return { ...t, step: 4, recordId: d.recordId || "" };
           if (d.action === "admin-open")
             return persistTourState({ ...t, step: 6 });
-          if (d.action === "order-status")
+          if (d.action === "order-status" && d.recordId === t.recordId)
             return { ...t, active: false, complete: true };
         } else {
           if (d.action === "catering-sample") return { ...t, step: 1 };
-          if (d.action === "catering-step" && t.step === 1) return t;
+          if (d.action === "catering-review") return { ...t, step: 2 };
+          if (d.action === "catering-edit") return { ...t, step: 1 };
           if (d.action === "catering-submitted")
             return { ...t, step: 3, recordId: d.recordId || "" };
           if (d.action === "catering-admin")
@@ -4072,11 +4227,14 @@ function GuidedJourneys() {
         el = next;
         el?.setAttribute("data-tour-active", "true");
         setTarget(el);
-        el?.scrollIntoView({
+        const inlineIntro = tour.kind === "catering" && tour.step === 0
+          ? el?.closest(".builder-card")?.querySelector(".catering-guide-slot")
+          : null;
+        (inlineIntro || el)?.scrollIntoView({
           behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
             ? "auto"
             : "smooth",
-          block: "center",
+          block: inlineIntro ? "start" : "center",
         });
       }
     };
@@ -4207,7 +4365,9 @@ function GuidedJourneys() {
       </aside>
     );
   if (!tour.active) return null;
-  return (
+  const inlineSlot =
+    path === "/catering" && tour.kind === "catering" && tour.step < 3 ? cateringSlot : null;
+  const panel = (
     <aside
       className="tour"
       role="dialog"
@@ -4249,4 +4409,5 @@ function GuidedJourneys() {
       </footer>
     </aside>
   );
+  return inlineSlot ? createPortal(panel, inlineSlot) : panel;
 }

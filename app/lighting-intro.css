@@ -24,11 +24,13 @@
 .lighting-intro__film {
   background: #080504;
   animation: lighting-out 2700ms ease forwards;
+  will-change: opacity;
 }
 
 .lighting-intro__grate {
   z-index: 1;
   animation: lighting-cut 1200ms ease-in-out forwards;
+  will-change: opacity;
 }
 
 .lighting-intro__grate-photo {
@@ -46,8 +48,9 @@
 }
 
 .lighting-intro__grate-photo::before {
-  filter: brightness(0.16);
+  filter: brightness(0.88);
   animation: lighting-catch 1200ms ease-in-out both;
+  will-change: opacity;
 }
 
 .lighting-intro__grate-photo::after {
@@ -123,7 +126,15 @@
 
 .lighting-intro__truck-photo {
   background: var(--lighting-truck) center / cover no-repeat;
+}
+
+.lighting-intro__truck-photo::after {
+  position: absolute;
+  inset: 0;
+  background: #0c0807;
   animation: lighting-truck 2300ms ease-in-out both;
+  will-change: opacity;
+  content: "";
 }
 
 .lighting-intro__window {
@@ -226,7 +237,7 @@
 }
 
 .lighting-intro[data-lighting-mode="short"] .lighting-intro__film {
-  animation: lighting-short 550ms ease-out both;
+  animation: lighting-short 300ms ease-out both;
 }
 
 .lighting-intro[data-lighting-mode="short"]
@@ -239,9 +250,12 @@
   display: none;
 }
 
-.lighting-intro[data-lighting-mode="short"]
-  :is(.lighting-intro__truck-photo, .lighting-intro__board) {
+.lighting-intro[data-lighting-mode="short"] .lighting-intro__board {
   animation: none;
+}
+
+.lighting-intro[data-lighting-mode="short"] .lighting-intro__truck-photo::after {
+  display: none;
 }
 
 @media (max-width: 650px) {
@@ -284,19 +298,19 @@
 @keyframes lighting-catch {
   0%,
   15% {
-    filter: brightness(0.02);
+    opacity: 0.02;
   }
   29% {
-    filter: brightness(0.11);
+    opacity: 0.11;
   }
   52% {
-    filter: brightness(0.32);
+    opacity: 0.32;
   }
   69% {
-    filter: brightness(0.85);
+    opacity: 0.88;
   }
   100% {
-    filter: brightness(0.88);
+    opacity: 1;
   }
 }
 
@@ -366,14 +380,14 @@
 @keyframes lighting-truck {
   0%,
   34% {
-    filter: brightness(0.07) saturate(0.75);
+    opacity: 0.95;
   }
   53% {
-    filter: brightness(0.41) saturate(0.82);
+    opacity: 0.57;
   }
   86%,
   100% {
-    filter: brightness(0.99) saturate(1.08);
+    opacity: 0;
   }
 }
 
@@ -425,10 +439,10 @@
 
 @keyframes lighting-short {
   0% {
-    opacity: 0.85;
+    opacity: 0.54;
   }
   33% {
-    opacity: 0.67;
+    opacity: 0.36;
   }
   100% {
     opacity: 0;

@@ -428,6 +428,27 @@
   z-index: 2;
 }
 
+.record-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record-summary .totals {
+  margin-bottom: 20px;
+}
+.success-card .record-summary {
+  margin-block: 24px;
+  text-align: left;
+}
+.catering-guide-slot {
+  scroll-margin-top: 92px;
+}
+.catering-guide-slot .tour {
+  position: static;
+  width: 100%;
+  max-height: none;
+  margin-bottom: 24px;
+}
+
 .guide-chooser,
 .tour {
   background: linear-gradient(130deg, #4c2a1b, #1e120e 75%);
@@ -437,6 +458,12 @@
 }
 .tour {
   border-color: #c98558;
+}
+@media (min-width: 601px) {
+  body:has(.dialog-backdrop, .drawer-backdrop) .tour:not(.tour-complete) {
+    right: auto;
+    left: 18px;
+  }
 }
 .tour header span {
   font-size: 11px;
@@ -634,6 +661,10 @@
   .public-site .success-card {
     margin-inline: 12px;
   }
+  .record-summary .review-grid,
+  .review-grid.record-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .public-site .site-header .public-nav > a {
     font-size: 13px;
   }
@@ -641,8 +672,11 @@
     max-height: 34svh;
     bottom: 0;
   }
-  body:has(.tour) :is(.public-site, .admin-app) {
+  body:has(.tour):not(:has(.catering-guide-slot .tour)) :is(.public-site, .admin-app) {
     padding-bottom: 33svh;
+  }
+  .public-site:has(.catering-guide-slot .tour) {
+    padding-bottom: 0;
   }
   body:has(.tour) :is(.dialog, .record-drawer) {
     padding-bottom: calc(33svh + 20px);

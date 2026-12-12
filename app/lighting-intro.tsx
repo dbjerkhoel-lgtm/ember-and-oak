@@ -5,6 +5,9 @@ import "./lighting-intro.css";
 
 const seenKey = "ember-oak-lighting-seen";
 const guidedKey = "ember-oak-guided-v2";
+const fullDuration = 2700;
+const returnDuration = 300;
+let seenInDocument = false;
 const guidedEntries = [
   "food",
   "food-order",
@@ -45,6 +48,25 @@ function shouldSkipForGuide() {
   }
 }
 
+function claimFirstVisit() {
+  if (seenInDocument) return false;
+  seenInDocument = true;
+
+  try {
+    if (sessionStorage.getItem(seenKey) === "1") return false;
+    sessionStorage.setItem(seenKey, "1");
+    return true;
+  } catch {
+    // Private embeds can block storage. Prefer the brief reveal on a reload
+    // or a same-site return instead of replaying the full sequence.
+    const navigation = performance.getEntriesByType("navigation")[0] as
+      | PerformanceNavigationTiming
+      | undefined;
+    if (navigation && navigation.type !== "navigate") return false;
+    return !document.referrer.startsWith(`${window.location.origin}/`);
+  }
+}
+
 type LightingIntroProps = {
   image: string;
   announcement: string;
@@ -63,18 +85,12 @@ export function LightingIntro({
 
   useLayoutEffect(() => {
     const intro = introRef.current;
-    if (!intro) return;
+    if (!intro || window.location.pathname !== "/") return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (motion.matches || shouldSkipForGuide()) return;
 
     if (repeatRef.current === null) {
-      repeatRef.current = false;
-      try {
-        repeatRef.current = sessionStorage.getItem(seenKey) === "1";
-        sessionStorage.setItem(seenKey, "1");
-      } catch {
-        // The intro remains skippable when browser storage is unavailable.
-      }
+      repeatRef.current = !claimFirstVisit();
     }
     const repeat = repeatRef.current;
 
@@ -85,6 +101,7 @@ export function LightingIntro({
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("focusin", focusIn);
       window.removeEventListener("ember-tour", dismiss);
+      window.removeEventListener("pagehide", dismiss);
       motion.removeEventListener("change", preferenceChanged);
       dismissRef.current = null;
     };
@@ -109,7 +126,10 @@ export function LightingIntro({
 
     intro.dataset.lightingMode = repeat ? "short" : "full";
     intro.hidden = false;
-    const timer = window.setTimeout(dismiss, repeat ? 550 : 2700);
+    const timer = window.setTimeout(
+      dismiss,
+      repeat ? returnDuration : fullDuration,
+    );
     dismissRef.current = dismiss;
     window.addEventListener("pointerdown", pointerDown, {
       capture: true,
@@ -118,6 +138,7 @@ export function LightingIntro({
     window.addEventListener("keydown", keyDown);
     window.addEventListener("focusin", focusIn);
     window.addEventListener("ember-tour", dismiss);
+    window.addEventListener("pagehide", dismiss);
     motion.addEventListener("change", preferenceChanged);
 
     return dismiss;

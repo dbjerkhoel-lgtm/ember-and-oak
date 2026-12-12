@@ -8,6 +8,28 @@ import {
   useMemo,
   useState,
 } from "react";
+import {
+  cateringEstimate,
+  cateringQuoteTaxRate,
+  demoDate,
+  demoWeekday,
+  foodPayment,
+  foodRefund,
+  quoteAmount,
+  quoteLinesForRequest,
+  sampleCateringDate,
+  upcomingStops,
+} from "./demo-rules";
+
+export {
+  cateringEstimate,
+  cateringQuoteTaxRate,
+  demoDate,
+  quoteAmount,
+  quoteLinesForRequest,
+  sampleCateringDate,
+  upcomingStops,
+} from "./demo-rules";
 
 export type MenuCategory =
   | "Fire-Grilled Favorites"
@@ -47,6 +69,7 @@ export type CartLine = {
   addons: { label: string; price: number }[];
   notes: string;
 };
+export const defaultTruckAnnouncement = "Tonight · Riverlight Market · 5–9 PM";
 export type OrderStatus =
   | "Order Received"
   | "Confirmed"
@@ -62,6 +85,8 @@ export type Order = {
   phone: string;
   locationId: string;
   pickupWindow: string;
+  pickupDate?: string;
+  pickupLocation?: string;
   createdAt: string;
   status: OrderStatus;
   lines: CartLine[];
@@ -208,6 +233,7 @@ export type Customer = {
 };
 export type DemoState = {
   schemaVersion: 4;
+  seedClock?: string;
   menu: MenuItem[];
   cart: CartLine[];
   orders: Order[];
@@ -999,7 +1025,7 @@ export const initialState: DemoState = {
       "Elevated street food, thoughtful catering and warm gatherings—built around flame, smoke and the best of the season.",
     story:
       "We cook the way people gather: around a flame, with time for the good parts. EMBER & OAK is a fictional mobile kitchen inspired by wood-fired technique and generous hospitality.",
-    announcement: "Tonight · Riverlight Market · 5–9 PM",
+    announcement: defaultTruckAnnouncement,
     published: true,
     navVisibility: {
       menu: true,
@@ -1032,6 +1058,146 @@ export const initialState: DemoState = {
   ],
   actingMemberId: "tm-dana",
 };
+
+const seedEpoch = "2026-10-09";
+const seedActivityAnchor = Date.parse("2026-10-09T18:20:00.000Z");
+const dayMs = 86_400_000;
+
+function seedDate(date: string, clock: Date) {
+  const offset = (Date.parse(date) - Date.parse(seedEpoch)) / dayMs;
+  return demoDate(offset, clock);
+}
+
+function seedTime(time: string, clock: Date) {
+  return new Date(clock.getTime() + Date.parse(time) - seedActivityAnchor).toISOString();
+}
+
+function makeDemoState(clock: Date) {
+  const state = clone(initialState);
+  state.seedClock = clock.toISOString();
+  for (const stop of state.stops) {
+    stop.date = seedDate(stop.date, clock);
+    if (stop.id === "stop-river") stop.event = `${demoWeekday(stop.date)} Fire Table`;
+    if (stop.id === "stop-foundry") stop.event = `${demoWeekday(stop.date)} Night Pop-Up`;
+  }
+  for (const order of state.orders) {
+    order.createdAt = seedTime(order.createdAt, clock);
+    order.statusHistory.forEach((entry) => { entry.at = seedTime(entry.at, clock); });
+    const stop = state.stops.find((entry) => entry.id === order.locationId);
+    order.pickupDate = stop?.date;
+    order.pickupLocation = stop?.name;
+  }
+  for (const request of state.catering) {
+    request.date = sampleCateringDate(clock);
+    request.createdAt = seedTime(request.createdAt, clock);
+    request.estimate = cateringEstimate(request);
+  }
+  state.bookings.forEach((entry) => { entry.date = seedDate(entry.date, clock); });
+  state.availability.forEach((entry) => { entry.date = seedDate(entry.date, clock); });
+  state.transactions.forEach((entry) => { entry.date = seedDate(entry.date, clock); });
+  state.audit.forEach((entry) => { entry.at = seedTime(entry.at, clock); });
+  for (const customer of state.customers) {
+    customer.notes.forEach((entry) => { entry.at = seedTime(entry.at, clock); });
+    customer.activity.forEach((entry) => { entry.at = seedTime(entry.at, clock); });
+  }
+  return state;
+}
+
+function reconcileFoodLedger(state: DemoState) {
+  for (const order of state.orders) {
+    const hasPayment = state.transactions.some((entry) =>
+      entry.channel === "Food truck" && entry.type === "Payment" && entry.recordId === order.id,
+    );
+    if (!hasPayment) state.transactions.push(foodPayment(order));
+    if (order.status !== "Cancelled") continue;
+    const cancelledAt = order.statusHistory.findLast((entry) => entry.status === "Cancelled")?.at;
+    const refund = foodRefund(order, state.transactions, new Date(cancelledAt ?? order.createdAt));
+    if (refund) state.transactions.push(refund);
+  }
+  state.transactions.sort((first, second) => second.date.localeCompare(first.date));
+}
+
+function restoreDemoState(saved: DemoState | undefined, clock = new Date()) {
+  const fresh = makeDemoState(clock);
+  if (!saved) {
+    reconcileFoodLedger(fresh);
+    return fresh;
+  }
+  // Preserve visitor-created records and dates edited in the owner workspace. Only untouched
+  // values on known fixtures can follow the demo clock into a later session day.
+  const lastClock = saved.seedClock ? new Date(saved.seedClock) : null;
+  const previous = lastClock ? makeDemoState(lastClock) : initialState;
+  const refresh = !lastClock || demoDate(0, lastClock) !== demoDate(0, clock);
+  for (const order of saved.orders) {
+    const stop = saved.stops.find((entry) => entry.id === order.locationId);
+    const prior = previous.orders.find((entry) => entry.id === order.id);
+    const next = fresh.orders.find((entry) => entry.id === order.id);
+    const untouched = prior && next && order.createdAt === prior.createdAt && order.status === prior.status &&
+      JSON.stringify(order.statusHistory) === JSON.stringify(prior.statusHistory);
+    if (refresh && untouched) {
+      const pickupWasUntouched = !order.pickupDate || order.pickupDate === prior.pickupDate;
+      order.createdAt = next.createdAt;
+      order.statusHistory = next.statusHistory;
+      if (pickupWasUntouched) order.pickupDate = next.pickupDate;
+      for (const entry of saved.transactions.filter((transaction) => transaction.id === foodPayment(order).id)) {
+        entry.date = demoDate(0, new Date(order.createdAt));
+      }
+    }
+    order.pickupDate ??= stop?.date;
+    order.pickupLocation ??= stop?.name;
+  }
+  if (refresh) {
+    const rollDates = <T extends { id: string; date: string },>(records: T[], oldRecords: T[], newRecords: T[]) => {
+      for (const record of records) {
+        const prior = oldRecords.find((entry) => entry.id === record.id);
+        const next = newRecords.find((entry) => entry.id === record.id);
+        if (prior && next && record.date === prior.date) record.date = next.date;
+      }
+    };
+    for (const stop of saved.stops) {
+      const prior = previous.stops.find((entry) => entry.id === stop.id);
+      const next = fresh.stops.find((entry) => entry.id === stop.id);
+      if (prior && next && stop.date === prior.date && stop.event === prior.event) stop.event = next.event;
+    }
+    rollDates(saved.stops, previous.stops, fresh.stops);
+    rollDates(saved.bookings, previous.bookings, fresh.bookings);
+    rollDates(saved.availability, previous.availability, fresh.availability);
+    rollDates(saved.transactions, previous.transactions, fresh.transactions);
+    for (const request of saved.catering) {
+      const prior = previous.catering.find((entry) => entry.id === request.id);
+      const next = fresh.catering.find((entry) => entry.id === request.id);
+      const alreadyQuoted = saved.quotes.some((entry) => entry.requestId === request.id);
+      if (!prior || !next || request.createdAt !== prior.createdAt || alreadyQuoted) continue;
+      if (request.date === prior.date) request.date = next.date;
+      if (request.estimate === prior.estimate) request.estimate = cateringEstimate(request);
+      request.createdAt = next.createdAt;
+    }
+    for (const entry of saved.audit) {
+      const prior = previous.audit.find((record) => record.id === entry.id);
+      const next = fresh.audit.find((record) => record.id === entry.id);
+      if (prior && next && entry.at === prior.at) entry.at = next.at;
+    }
+    for (const customer of saved.customers) {
+      const prior = previous.customers.find((entry) => entry.id === customer.id);
+      const next = fresh.customers.find((entry) => entry.id === customer.id);
+      if (!prior || !next) continue;
+      for (const [index, activity] of prior.activity.entries()) {
+        const match = customer.activity.find((entry) =>
+          entry.at === activity.at && entry.record === activity.record && entry.label === activity.label,
+        );
+        if (match) match.at = next.activity[index].at;
+      }
+      for (const note of customer.notes) {
+        const oldNote = prior.notes.find((entry) => entry.id === note.id);
+        const newNote = next.notes.find((entry) => entry.id === note.id);
+        if (oldNote && newNote && note.at === oldNote.at) note.at = newNote.at;
+      }
+    }
+    saved.seedClock = fresh.seedClock;
+  }
+  reconcileFoodLedger(saved);
+  return saved;
+}
 
 type DemoContextValue = {
   state: DemoState;
@@ -1074,7 +1240,7 @@ const Ctx = createContext<DemoContextValue | null>(null);
 const key = "ember-oak-demo-state-v4";
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<DemoState>(() => clone(initialState));
+  const [state, setState] = useState<DemoState>(() => restoreDemoState(undefined));
   const [ready, setReady] = useState(false);
   const [toast, setToast] = useState("");
   useEffect(() => {
@@ -1083,7 +1249,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const saved = sessionStorage.getItem(key);
         if (saved) {
           const parsed = JSON.parse(saved) as DemoState;
-          if (parsed.schemaVersion === 4) setState(parsed);
+          if (parsed.schemaVersion === 4) setState(restoreDemoState(parsed));
         }
       } catch {}
       setReady(true);
@@ -1124,7 +1290,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const reset = useCallback(() => {
-    const next = clone(initialState);
+    const next = restoreDemoState(undefined);
     setState(next);
     try {
       sessionStorage.removeItem(key);
@@ -1246,6 +1412,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       !stop.ordering ||
       !stop.published ||
       stop.status !== "Published" ||
+      !upcomingStops([stop]).length ||
       stop.paused ||
       stop.availability === "Sold Out"
     )
@@ -1260,6 +1427,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const booked = state.orders.filter(
       (x) =>
         x.locationId === stop.id &&
+        (x.pickupDate ?? stop.date) === stop.date &&
         x.pickupWindow === input.pickupWindow &&
         x.status !== "Cancelled",
     ).length;
@@ -1286,6 +1454,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const cid = prior?.id ?? `cus-${Date.now()}`;
     const subtotal = cartSubtotal,
       tax = money(subtotal * 0.0825);
+    const createdAt = now();
     mutate((s) => {
       let customer = s.customers.find((x) => x.id === cid);
       if (!customer) {
@@ -1301,11 +1470,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         s.customers.push(customer);
       }
       customer.activity.unshift({
-        at: now(),
+        at: createdAt,
         label: "Placed food order",
         record: id,
       });
-      s.orders.unshift({
+      const order: Order = {
         id,
         customerId: cid,
         customerName: input.name,
@@ -1313,7 +1482,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         phone: input.phone,
         locationId: input.locationId,
         pickupWindow: input.pickupWindow,
-        createdAt: now(),
+        pickupDate: stop.date,
+        pickupLocation: stop.name,
+        createdAt,
         status: "Order Received",
         lines: clone(s.cart),
         subtotal,
@@ -1321,9 +1492,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         total: money(subtotal + tax),
         notes: input.notes,
         statusHistory: [
-          { status: "Order Received", at: now(), actor: input.name },
+          { status: "Order Received", at: createdAt, actor: input.name },
         ],
-      });
+      };
+      s.orders.unshift(order);
+      s.transactions.unshift(foodPayment(order));
       s.cart = [];
       audit(
         s,
@@ -1361,8 +1534,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     mutate((s) => {
       const target = s.orders.find((x) => x.id === id)!;
       const before = target.status;
+      if (!transitions[before].includes(next)) return;
       target.status = next;
-      target.statusHistory.push({ status: next, at: now(), actor: actor.name });
+      const changedAt = new Date();
+      target.statusHistory.push({ status: next, at: changedAt.toISOString(), actor: actor.name });
+      if (next === "Cancelled") {
+        const refund = foodRefund(target, s.transactions, changedAt);
+        if (refund) s.transactions.unshift(refund);
+      }
       audit(s, "Kitchen Board", `Moved order to ${next}`, id, before, next);
     }, `Order ${id} moved to ${next}.`);
     return { ok: true, message: "Status updated." };
@@ -1422,31 +1601,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     if (!request) return "";
     const existing = state.quotes.find((x) => x.requestId === requestId);
     const id = existing?.id ?? `QUOTE-${175 + state.quotes.length}`;
-    const lines =
-      custom ??
-      ([
-        {
-          id: "food",
-          label: `${request.packageName} · ${request.guests} guests`,
-          qty: request.guests,
-          unit: request.packageRate,
-          type: "food",
-        },
-        {
-          id: "service",
-          label: "Event service team",
-          qty: 4,
-          unit: 165,
-          type: "service",
-        },
-        {
-          id: "fee",
-          label: "Mobile kitchen + travel",
-          qty: 1,
-          unit: 425,
-          type: "fee",
-        },
-      ] as QuoteLine[]);
+    const lines = custom ?? quoteLinesForRequest(request);
     mutate(
       (s) => {
         if (existing) {
@@ -1469,7 +1624,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
             version: 1,
             status: "Draft",
             lines: clone(lines),
-            taxRate: 0.0825,
+            taxRate: cateringQuoteTaxRate,
             createdAt: now(),
           });
           const r = s.catering.find((x) => x.id === requestId)!;
@@ -1508,10 +1663,6 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       );
     }, "Quote revised with an itemized coordination line.");
   };
-  const quoteTotal = (q: Quote) =>
-    money(
-      q.lines.reduce((sum, l) => sum + l.qty * l.unit, 0) * (1 + q.taxRate),
-    );
   const approveQuote = (id: string) => {
     if (!allowed("Quotes", "Edit")) {
       setToast("This team member cannot approve quotes.");
@@ -1525,7 +1676,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         version: q.version,
         lines: clone(q.lines),
         taxRate: q.taxRate,
-        total: quoteTotal(q),
+        total: quoteAmount(q),
         approvedAt: now(),
       };
       const r = s.catering.find((x) => x.id === q.requestId);
@@ -1672,8 +1823,6 @@ export const formatMoney = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
     n,
   );
-export const quoteAmount = (q: Quote) =>
-  money(q.lines.reduce((sum, l) => sum + l.qty * l.unit, 0) * (1 + q.taxRate));
 export const orderTransitions = (status: OrderStatus) =>
   ({
     "Order Received": ["Confirmed", "Cancelled"],

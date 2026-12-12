@@ -14,6 +14,7 @@ import {
 import {
   Booking,
   BookingStatus,
+  demoDate,
   formatMoney,
   MenuCategory,
   MenuItem,
@@ -67,7 +68,7 @@ export function V2Today({ select }: { select: Select }) {
   const outstanding = state.bookings
     .filter((x) => x.status !== "Cancelled")
     .reduce((s, x) => s + x.balance, 0);
-  const next = state.stops.find((x) => x.published && x.status === "Published");
+  const next = state.stops.find((x) => x.date === demoDate() && x.published && x.status === "Published");
   const quick = [
     allowed("Menu", "Create") && ["New Menu Item", "Menu & Products", "new"],
     allowed("Schedule", "Create") && [
@@ -83,8 +84,8 @@ export function V2Today({ select }: { select: Select }) {
     ["View Orders", "Orders", undefined],
     allowed("Quotes", "Create") && [
       "New Catering Quote",
-      "Catering Requests",
-      newRequests[0]?.id,
+      "Quotes",
+      "new",
     ],
   ].filter(Boolean) as string[][];
   const cards = [
@@ -290,11 +291,15 @@ async function optimizePhoto(file: File) {
     URL.revokeObjectURL(url);
   }
 }
-export function V2Menu() {
+export function V2Menu({ record = "" }: { record?: string }) {
   const { state, mutate, allowed } = useDemo();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [editing, setEditing] = useState<MenuItem | null>(null);
+  const [editing, setEditing] = useState<MenuItem | null>(() =>
+    record === "new" && allowed("Menu", "Create")
+      ? { ...blankMenu, displayOrder: state.menu.length + 1 }
+      : null,
+  );
   const list = state.menu
     .filter(
       (x) =>
@@ -738,7 +743,7 @@ const blankStop: TruckStop = {
   name: "",
   event: "",
   description: "",
-  date: "2026-10-10",
+  date: demoDate(1),
   start: "17:00",
   end: "21:00",
   address: "Alder Bay · fictional",
@@ -752,9 +757,13 @@ const blankStop: TruckStop = {
   cutoffMinutes: 20,
   paused: false,
 };
-export function V2Schedule() {
+export function V2Schedule({ record = "" }: { record?: string }) {
   const { state, mutate, allowed } = useDemo();
-  const [edit, setEdit] = useState<TruckStop | null>(null);
+  const [edit, setEdit] = useState<TruckStop | null>(() =>
+    record === "new" && allowed("Schedule", "Create")
+      ? structuredClone(blankStop)
+      : null,
+  );
   const save = (d: TruckStop) => {
     if (!allowed("Schedule", d.id ? "Edit" : "Create")) return;
     if (!d.name || !d.event || !d.date || d.end <= d.start) return;
@@ -791,7 +800,7 @@ export function V2Schedule() {
       name: `${x.name} copy`,
       status: "Hidden",
       published: false,
-      date: "2026-10-11",
+      date: demoDate(2),
     });
   return (
     <>
@@ -1059,7 +1068,7 @@ const blankBooking: Booking = {
   quoteId: "",
   customerId: "",
   eventType: "Private Event",
-  date: "2026-10-20",
+  date: demoDate(7),
   time: "17:00",
   endTime: "20:00",
   guests: 40,
@@ -1087,7 +1096,7 @@ export function V2Bookings({ record }: { record: string }) {
   );
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
-  const [blockDate, setBlockDate] = useState("2026-11-08");
+  const [blockDate, setBlockDate] = useState(() => demoDate(1));
   const [blockReason, setBlockReason] = useState("");
   const list = state.bookings.filter(
     (x) =>
@@ -1315,7 +1324,7 @@ export function V2Bookings({ record }: { record: string }) {
                     requestId: "",
                     status: "Tentative",
                     deposit: 0,
-                    date: "2026-10-21",
+                    date: demoDate(8),
                   })
                 }
               >
@@ -1368,7 +1377,7 @@ function BookingEditor({
       booking.balance = Math.max(0, booking.total - amount);
       s.transactions.unshift({
         id: uid("TX"),
-        date: now().slice(0, 10),
+        date: demoDate(),
         channel: "Catering",
         type: "Deposit",
         recordId: d.id,

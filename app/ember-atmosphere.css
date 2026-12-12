@@ -39,17 +39,17 @@
 }
 
 .ember-plane--far {
-  --ember-size: 1.5px;
-  --ember-halo: 3px;
-  --ember-color: #df6236;
-  --ember-opacity: 0.42;
+  --ember-size: 2px;
+  --ember-halo: 4px;
+  --ember-color: #fa7740;
+  --ember-opacity: 0.53;
 }
 
 .ember-plane--middle {
-  --ember-size: 3px;
-  --ember-halo: 8px;
-  --ember-color: #ff924b;
-  --ember-opacity: 0.85;
+  --ember-size: 4px;
+  --ember-halo: 10px;
+  --ember-color: #ff9c5e;
+  --ember-opacity: 0.93;
 }
 
 .ember-plane--middle .ember-particle:nth-child(even) {
@@ -57,10 +57,10 @@
 }
 
 .ember-plane--near {
-  --ember-size: 5px;
-  --ember-halo: 15px;
+  --ember-size: 6px;
+  --ember-halo: 18px;
   --ember-color: #ff9a55;
-  --ember-opacity: 0.54;
+  --ember-opacity: 0.63;
 }
 
 .ember-plane--near .ember-particle {
@@ -68,8 +68,18 @@
 }
 
 .ember-plane--near .ember-particle:nth-child(3n) {
-  --ember-size: 7px;
+  --ember-size: 8px;
   filter: blur(2.2px);
+}
+
+.featured-photo {
+  position: relative;
+  isolation: isolate;
+}
+
+.featured-photo .ember-atmosphere {
+  --ember-glow-x: 47%;
+  --ember-glow-y: 105%;
 }
 
 .ember-atmosphere[data-idle] :is(.ember-particle, .ember-atmosphere__glow) {

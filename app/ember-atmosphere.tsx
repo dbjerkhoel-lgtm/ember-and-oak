@@ -78,12 +78,7 @@ export function EmberAtmosphere({
       {emberPlanes.map(({ name, particles }) => (
         <span className={`ember-plane ember-plane--${name}`} key={name}>
           {particles
-            .slice(
-              0,
-              density === "low"
-                ? Math.ceil(particles.length / 2)
-                : particles.length,
-            )
+            .filter((_, index) => density === "full" || index % 2 === 0)
             .map(([position, rise, drift, period, offset]) => (
               <i
                 className="ember-particle"
@@ -125,9 +120,9 @@ varying vec2 position;
 
 void main() {
   vec2 delta = position - heatOrigin;
-  vec2 plume = delta / vec2(0.30 + clamp(-delta.y * 0.32, 0.0, 0.12), 0.38);
-  float heat = 1.0 - smoothstep(0.18, 0.99, length(plume));
-  heat *= smoothstep(-0.018, 0.09, -delta.y + 0.13);
+  vec2 plume = delta / vec2(0.26 + clamp(-delta.y * 0.35, 0.0, 0.14), 0.48);
+  float heat = 1.0 - smoothstep(0.20, 0.99, length(plume));
+  heat *= smoothstep(-0.04, 0.11, -delta.y + 0.09);
   heat *= smoothstep(0.005, 0.10, min(position.x, 1.0 - position.x));
   heat *= smoothstep(0.005, 0.08, position.y);
   if (heat < 0.012) {
@@ -136,12 +131,12 @@ void main() {
   }
 
   // Advect several ripples upwards at different speeds, as hot air bends light.
-  float lift = position.y + time * 0.15;
+  float lift = position.y + time * 0.17;
   float warp = sin(position.x * 21.0 + lift * 29.0)
     + 0.44 * sin(-position.x * 47.0 + lift * 58.0 + time * 0.7)
     + 0.24 * cos(position.x * 72.0 + position.y * 93.0 + time * 4.6);
   float swell = sin(position.x * 29.0 - lift * 34.0 + warp);
-  vec2 displacement = vec2(warp * 8.0, swell * 4.0) * heat / dimensions;
+  vec2 displacement = vec2(warp * 17.0, swell * 7.0) * heat / dimensions;
   vec2 uv = imageOffset + (position + displacement) * imageScale;
   vec4 refracted = texture2D(photo, clamp(uv, 0.0, 1.0));
   gl_FragColor = vec4(refracted.rgb, refracted.a * heat * 0.98);
@@ -149,7 +144,7 @@ void main() {
 
 const heatOrigins = {
   "upper-left": [0.3, 0.4],
-  "upper-center": [0.5, 0.39],
+  "upper-center": [0.5, 0.51],
   "upper-right": [0.71, 0.4],
 } as const;
 
