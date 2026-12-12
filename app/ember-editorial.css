@@ -428,6 +428,10 @@
   z-index: 2;
 }
 
+.public-content {
+  display: contents;
+}
+
 .record-summary {
   min-width: 0;
   overflow-wrap: anywhere;

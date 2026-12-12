@@ -45,10 +45,13 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Share the server render time with the browser for an identical hydration snapshot.
+  // eslint-disable-next-line react-hooks/purity
+  const initialClock = Date.now();
   return (
     <html lang="en">
       <body>
-        <DemoProvider>{children}</DemoProvider>
+        <DemoProvider initialClock={initialClock}>{children}</DemoProvider>
       </body>
     </html>
   );

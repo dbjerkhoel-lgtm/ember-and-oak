@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages, @next/next/no-img-element, @next/next/no-location-assign-relative-destination, @typescript-eslint/no-unused-vars */
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -37,6 +37,7 @@ import {
   upcomingStops,
   quoteAmount,
   useDemo,
+  useDemoClock,
 } from "./demo-context";
 import {
   V2Bookings,
@@ -45,7 +46,7 @@ import {
   V2Schedule,
   V2Today,
 } from "./v2-admin";
-import { LightingIntro } from "./lighting-intro";
+import { LightingIntro, markLightingSessionVisited } from "./lighting-intro";
 import { EmberAtmosphere, HeatShimmer } from "./ember-atmosphere";
 
 const nav = [
@@ -58,6 +59,7 @@ const nav = [
 ];
 const readable = (iso: string) =>
   new Date(iso).toLocaleString("en-US", {
+    timeZone: "America/Los_Angeles",
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -71,12 +73,12 @@ const dateText = (d: string) =>
   });
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}`;
 
-function scheduleAnnouncement(state: DemoState) {
+function scheduleAnnouncement(state: DemoState, clock: Date) {
   if (state.cms.announcement !== defaultTruckAnnouncement) return state.cms.announcement;
-  const next = upcomingStops(state.stops)[0];
+  const next = upcomingStops(state.stops, clock)[0];
   if (!next) return "";
   if (
-    next.id === "stop-river" && next.date === demoDate() &&
+    next.id === "stop-river" && next.date === demoDate(0, clock) &&
     next.name === "Riverlight Market" && next.start === "17:00" && next.end === "21:00"
   ) return defaultTruckAnnouncement;
   return `${dateText(next.date)} · ${next.name} · ${next.start}–${next.end}`;
@@ -84,8 +86,11 @@ function scheduleAnnouncement(state: DemoState) {
 
 export default function SiteApp() {
   const path = usePathname();
-  const { toast } = useDemo();
+  const { sessionReady, toast } = useDemo();
   const [cateringGuideSlot, setCateringGuideSlot] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (sessionReady && path !== "/") markLightingSessionVisited();
+  }, [path, sessionReady]);
   let page: React.ReactNode;
   if (path === "/menu") page = <MenuPage />;
   else if (path === "/order") page = <OrderPage />;
@@ -103,7 +108,7 @@ export default function SiteApp() {
     <>
       <HitsBar />
       {page}
-      <GuidedJourneys cateringSlot={cateringGuideSlot} />
+      {sessionReady && <GuidedJourneys cateringSlot={cateringGuideSlot} />}
       {toast && (
         <output className="toast" aria-live="polite">
           <Check size={18} />
@@ -115,11 +120,12 @@ export default function SiteApp() {
 }
 
 function HitsBar() {
+  const { sessionReady } = useDemo();
   return (
     <div className="hits-bar">
       <span>A HANDS IN THE SMOKE DEMONSTRATION</span>
       <nav>
-        <button className="hits-tour-button" onClick={() => tourEmit("choose")}>
+        <button className="hits-tour-button" disabled={!sessionReady} onClick={() => tourEmit("choose")}>
           START GUIDED TOUR
         </button>
         <a href="https://handsinthesmoke.com/showroom">
@@ -156,11 +162,12 @@ function PublicShell({
   children: React.ReactNode;
   active?: string;
 }) {
-  const { state } = useDemo();
+  const { sessionReady, state } = useDemo();
+  const clock = useDemoClock();
   const [open, setOpen] = useState(false);
-  const announcement = scheduleAnnouncement(state);
+  const announcement = scheduleAnnouncement(state, clock);
   return (
-    <div className="public-site">
+    <div className="public-site" data-session-ready={sessionReady}>
       <header className="site-header">
         <Brand />
         <button
@@ -168,6 +175,7 @@ function PublicShell({
           aria-label="Toggle navigation"
           aria-expanded={open}
           aria-controls="public-navigation"
+          disabled={!sessionReady}
           onClick={() => setOpen(!open)}
         >
           {open ? <X /> : <MenuIcon />}
@@ -183,11 +191,12 @@ function PublicShell({
                 className={active === n.href ? "active" : ""}
                 href={n.href}
                 key={n.href}
+                onClick={() => setOpen(false)}
               >
                 {n.label}
               </a>
             ))}
-          <a className="nav-order" href="/order">
+          <a className="nav-order" href="/order" onClick={() => setOpen(false)}>
             <ShoppingBag size={15} />
             Order{state.cart.length > 0 && <span>{state.cart.length}</span>}
           </a>
@@ -199,7 +208,7 @@ function PublicShell({
           <ArrowRight size={15} />
         </a>
       )}
-      {children}
+      <div className="public-content" inert={!sessionReady}>{children}</div>
       <Footer />
     </div>
   );
@@ -237,23 +246,24 @@ function Footer() {
 }
 
 function HomePage() {
-  const { state } = useDemo();
+  const { sessionReady, state } = useDemo();
+  const clock = useDemoClock();
   const featured = state.menu
       .filter((x) => x.featured && x.available && x.status === "Published")
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .slice(0, 3),
-    next = upcomingStops(state.stops)[0];
+    next = upcomingStops(state.stops, clock)[0];
   const heroImage =
     state.cms.heroImage === "/hero-truck.png"
       ? "/hero-truck-light.webp"
       : state.cms.heroImage;
   return (
     <PublicShell active="/">
-      <LightingIntro
+      {sessionReady && <LightingIntro
         image="/hero-truck-light.webp"
-        announcement={scheduleAnnouncement(state)}
+        announcement={scheduleAnnouncement(state, clock)}
         grate="/grate-light.webp"
-      />
+      />}
       <main>
         <section
           className="hero ember-hero"
@@ -724,7 +734,7 @@ function OrderPage() {
   const { state, cartSubtotal, cartTotal, updateCart, removeCart, placeOrder } =
     useDemo();
   const params = useSearchParams();
-  const orderStops = upcomingStops(state.stops).filter(
+  const orderStops = upcomingStops(state.stops, useDemoClock()).filter(
     (stop) => stop.ordering && !stop.paused && stop.availability !== "Sold Out",
   );
   const [form, setForm] = useState({
@@ -978,6 +988,7 @@ function CateringPage({
   guideSlotRef: (node: HTMLDivElement | null) => void;
 }) {
   const { state, submitCatering } = useDemo();
+  const clock = useDemoClock();
   const [step, setStep] = useState(1);
   const [done, setDone] = useState("");
   const requested = state.catering.find((request) => request.id === done);
@@ -986,7 +997,7 @@ function CateringPage({
     email: "",
     phone: "",
     eventType: "Wedding",
-    date: sampleCateringDate(),
+    date: sampleCateringDate(clock),
     time: "17:00",
     guests: 80,
     packageId: "feast",
@@ -1493,7 +1504,7 @@ function CateringRecordDetails({ record }: { record: CateringDetails }) {
 
 function EventsPage() {
   const { state } = useDemo();
-  const stops = upcomingStops(state.stops);
+  const stops = upcomingStops(state.stops, useDemoClock());
   return (
     <PublicShell active="/events">
       <main>
@@ -1570,7 +1581,7 @@ function EventsPage() {
 function FindPage() {
   const { state } = useDemo();
   const [selected, setSelected] = useState("");
-  const stops = upcomingStops(state.stops);
+  const stops = upcomingStops(state.stops, useDemoClock());
   const stop = stops.find((entry) => entry.id === selected) || stops[0];
   return (
     <PublicShell active="/find-us">
@@ -2029,7 +2040,7 @@ const areaMap: Record<string, string> = {
 };
 
 function AdminPage() {
-  const { state, actor, allowed, mutate } = useDemo();
+  const { sessionReady, state, actor, allowed, mutate } = useDemo();
   const params = useSearchParams();
   const initial = params.get("workspace") || "Today";
   const [workspace, setWorkspace] = useState(initial);
@@ -2060,16 +2071,17 @@ function AdminPage() {
   const permitted =
     actor.role === "Owner" || allowed(areaMap[workspace] || workspace, "View");
   return (
-    <div className="admin-app">
+    <div className="admin-app" data-session-ready={sessionReady}>
       <header className="admin-top">
         <Brand />
-        <button onClick={() => setMobile(!mobile)}>
+        <button disabled={!sessionReady} onClick={() => setMobile(!mobile)}>
           <MenuIcon />
           WORKSPACES
         </button>
         <div>
           <span>PREVIEWING AS</span>
           <select
+            disabled={!sessionReady}
             value={state.actingMemberId}
             onChange={(e) =>
               mutate(
@@ -2091,7 +2103,7 @@ function AdminPage() {
           <a href="/">VIEW WEBSITE</a>
         </div>
       </header>
-      <div className="admin-shell">
+      <div className="admin-shell" inert={!sessionReady}>
         <aside className={mobile ? "admin-side open" : "admin-side"}>
           <div className="owner-card">
             <span>
@@ -2128,8 +2140,10 @@ function AdminPage() {
             </nav>
           ))}
         </aside>
-        <main className="admin-main">
-          {permitted ? (
+        <main className="admin-main" aria-busy={!sessionReady}>
+          {!sessionReady ? (
+            <WorkspaceHeader title={workspace} intro="" />
+          ) : permitted ? (
             <AdminWorkspace name={workspace} record={record} select={select} />
           ) : (
             <AccessDenied actor={actor.name} />
@@ -2442,6 +2456,7 @@ function Orders({
 
 function Kitchen() {
   const { state, advanceOrder } = useDemo();
+  const clock = useDemoClock();
   const stages: OrderStatus[] = [
     "Order Received",
     "Confirmed",
@@ -2450,7 +2465,7 @@ function Kitchen() {
     "Completed",
   ];
   return (
-    <>
+    <div className="kitchen-layout">
       <WorkspaceHeader
         title="Kitchen Board"
         intro="A touch-friendly production view with only valid next moves."
@@ -2491,7 +2506,7 @@ function Kitchen() {
                     {Math.max(
                       1,
                       Math.round(
-                        (Date.now() - new Date(o.createdAt).getTime()) / 60000,
+                        (clock.getTime() - new Date(o.createdAt).getTime()) / 60000,
                       ),
                     )}{" "}
                     min
@@ -2511,7 +2526,7 @@ function Kitchen() {
           </section>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -2617,19 +2632,16 @@ function Quotes({
   const availableRequests = state.catering.filter(
     (request) => !state.quotes.some((quote) => quote.requestId === request.id),
   );
-  const [requestId, setRequestId] = useState(availableRequests[0]?.id || "");
-  const [draftLines, setDraftLines] = useState<QuoteLine[]>(() =>
-    availableRequests[0] ? quoteLinesForRequest(availableRequests[0]) : [],
-  );
+  const [requestId, setRequestId] = useState("");
+  const [draftLines, setDraftLines] = useState<QuoteLine[]>([]);
   const [notice, setNotice] = useState("");
   const request = availableRequests.find((item) => item.id === requestId);
   const validDraft = !!request && draftLines.length > 0 && draftLines.every(
     (line) => line.label.trim() && Number.isFinite(line.qty) && line.qty > 0 && Number.isFinite(line.unit) && line.unit >= 0,
   );
   const openNew = () => {
-    const first = availableRequests[0];
-    setRequestId(first?.id || "");
-    setDraftLines(first ? quoteLinesForRequest(first) : []);
+    setRequestId("");
+    setDraftLines([]);
     setNotice("");
     select("Quotes", "new");
   };
@@ -2712,12 +2724,14 @@ function Quotes({
                 Catering request
                 <select
                   value={requestId}
+                  required
                   onChange={(event) => {
                     const selected = availableRequests.find((item) => item.id === event.target.value);
                     setRequestId(event.target.value);
                     setDraftLines(selected ? quoteLinesForRequest(selected) : []);
                   }}
                 >
+                  <option value="">Choose a request</option>
                   {availableRequests.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.id} · {item.name} · {item.eventType}
@@ -2726,43 +2740,45 @@ function Quotes({
                 </select>
               </label>
               {request && (
-                <p className="note-box">
-                  {request.guests} guests · {request.packageName}<br />
-                  {dateText(request.date)} · {request.time} · {request.location}
-                </p>
+                <>
+                  <p className="note-box">
+                    {request.guests} guests · {request.packageName}<br />
+                    {dateText(request.date)} · {request.time} · {request.location}
+                  </p>
+                  <h3>ITEMIZED QUOTE</h3>
+                  <div className="quote-draft-lines">
+                    {draftLines.map((line, index) => (
+                      <section key={line.id} className="quote-draft-line">
+                        <label className="field">
+                          Item description
+                          <input aria-label={`Item description ${index + 1}`} required value={line.label} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, label: event.target.value } : item))} />
+                        </label>
+                        <div className="field-pair">
+                          <label className="field">
+                            Quantity
+                            <input aria-label={`Quantity ${index + 1}`} type="number" min="1" step="1" required value={line.qty} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, qty: Number(event.target.value) } : item))} />
+                          </label>
+                          <label className="field">
+                            Price each
+                            <input aria-label={`Price each ${index + 1}`} type="number" min="0" step="0.01" required value={line.unit} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, unit: Number(event.target.value) } : item))} />
+                          </label>
+                        </div>
+                        <footer>
+                          <b>{formatMoney(line.qty * line.unit)}</b>
+                          <button type="button" className="button ghost" aria-label={`Remove quote line ${index + 1}`} onClick={() => setDraftLines((current) => current.filter((_, i) => i !== index))}>REMOVE</button>
+                        </footer>
+                      </section>
+                    ))}
+                  </div>
+                  <button type="button" className="button ghost" onClick={() => setDraftLines((current) => [...current, { id: uid("line"), label: "", qty: 1, unit: 0, type: "service" }])}>
+                    <Plus /> ADD LINE ITEM
+                  </button>
+                  <div className="drawer-total">
+                    <span>Quote total</span>
+                    <b>{formatMoney(quoteAmount({ lines: draftLines, taxRate: cateringQuoteTaxRate }))}</b>
+                  </div>
+                </>
               )}
-              <h3>ITEMIZED QUOTE</h3>
-              <div className="quote-draft-lines">
-                {draftLines.map((line, index) => (
-                  <section key={line.id} className="quote-draft-line">
-                    <label className="field">
-                      Item description
-                      <input aria-label={`Item description ${index + 1}`} required value={line.label} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, label: event.target.value } : item))} />
-                    </label>
-                    <div className="field-pair">
-                      <label className="field">
-                        Quantity
-                        <input aria-label={`Quantity ${index + 1}`} type="number" min="1" step="1" required value={line.qty} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, qty: Number(event.target.value) } : item))} />
-                      </label>
-                      <label className="field">
-                        Price each
-                        <input aria-label={`Price each ${index + 1}`} type="number" min="0" step="0.01" required value={line.unit} onChange={(event) => setDraftLines((current) => current.map((item, i) => i === index ? { ...item, unit: Number(event.target.value) } : item))} />
-                      </label>
-                    </div>
-                    <footer>
-                      <b>{formatMoney(line.qty * line.unit)}</b>
-                      <button type="button" className="button ghost" aria-label={`Remove quote line ${index + 1}`} onClick={() => setDraftLines((current) => current.filter((_, i) => i !== index))}>REMOVE</button>
-                    </footer>
-                  </section>
-                ))}
-              </div>
-              <button type="button" className="button ghost" onClick={() => setDraftLines((current) => [...current, { id: uid("line"), label: "", qty: 1, unit: 0, type: "service" }])}>
-                <Plus /> ADD LINE ITEM
-              </button>
-              <div className="drawer-total">
-                <span>Quote total</span>
-                <b>{formatMoney(quoteAmount({ lines: draftLines, taxRate: cateringQuoteTaxRate }))}</b>
-              </div>
               <div className="actions">
                 <button type="button" className="button ghost" onClick={() => select("Quotes")}>CANCEL</button>
                 <button type="submit" className="button primary" disabled={!validDraft}>SAVE DRAFT QUOTE</button>

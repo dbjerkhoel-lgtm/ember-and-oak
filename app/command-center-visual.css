@@ -446,14 +446,25 @@
 .admin-app .v2-product-grid article .button {
   border-top: 1px solid #d1bda0;
 }
+.admin-app .kitchen-layout {
+  container: kitchen / inline-size;
+}
 .admin-app .kitchen-board {
-  gap: 14px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 20px;
 }
 .admin-app .kitchen-board > section {
   background: #e6dcc9;
   border: 1px solid #d0bfa0;
-  padding: 12px;
+  padding: 9px;
   border-radius: 2px;
+  min-width: 0;
+}
+.admin-app .kitchen-board > section > header {
+  gap: 6px;
+  padding-inline: 4px;
 }
 .admin-app .kitchen-board > section > header h2 {
   color: #7f6240;
@@ -461,26 +472,32 @@
   font-weight: 500;
   letter-spacing: 0.08em;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .admin-app .kitchen-board > section > header span {
   background: #faf3e4;
   color: #9a7650;
+  flex: 0 0 22px;
 }
 .admin-app .ticket {
   background: #fffcf5;
   border-top-width: 2px;
   border-top-color: #b78853;
-  padding: 17px;
+  padding: 12px;
   box-shadow: 0 3px 12px #5a3f1510;
+  min-width: 0;
 }
 .admin-app .ticket-head {
   color: #61503b;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .admin-app .ticket p {
   font-size: 12px;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .admin-app .ticket p em {
   background: #f4e5c8;
@@ -493,6 +510,33 @@
   font-size: 10px;
   letter-spacing: 0.04em;
   font-weight: 500;
+  padding: 10px 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@container kitchen (width < 850px) {
+  .admin-app .kitchen-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .admin-app .kitchen-board > section {
+    min-height: 140px;
+  }
+}
+@container kitchen (width < 610px) {
+  .admin-app .kitchen-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container kitchen (width < 480px) {
+  .admin-app .kitchen-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-app .ticket {
+    padding: 16px;
+  }
+  .admin-app .ticket button {
+    min-height: 48px;
+  }
 }
 .admin-app .record-cards h2 {
   font-size: 27px;
@@ -933,18 +977,8 @@
     width: 100%;
   }
   .admin-app .record-cards,
-  .admin-app .record-cards.compact,
-  .admin-app .kitchen-board {
+  .admin-app .record-cards.compact {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .admin-app .kitchen-board {
-    overflow: visible;
-  }
-  .admin-app .kitchen-board > section {
-    min-height: 140px;
-  }
-  .admin-app .ticket button {
-    min-height: 48px;
   }
   .admin-app .customer-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -1021,20 +1055,6 @@
   }
 }
 
-/* Operational fixes: fit all five kitchen stages and keep editor actions readable. */
-.admin-app .kitchen-board {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  overflow: visible;
-  gap: 12px;
-}
-.admin-app .kitchen-board > section, .admin-app .ticket { min-width: 0; }
-.admin-app .kitchen-board > section { padding: 9px; }
-.admin-app .kitchen-board > section > header { gap: 6px; padding-inline: 4px; }
-.admin-app .kitchen-board > section > header h2 { overflow-wrap: anywhere; }
-.admin-app .ticket { padding: 12px; }
-.admin-app .ticket-head { flex-wrap: wrap; gap: 4px 8px; }
-.admin-app .ticket p { overflow-wrap: anywhere; }
-.admin-app .ticket button { height: auto; padding: 10px 8px; line-height: 1.5; }
 .admin-app .quote-composer .quote-draft-line {
   border: 1px solid #d3c6af;
   background: #fffbf3;
@@ -1060,15 +1080,7 @@
   font-weight: 500;
 }
 .admin-app .booking-grid .actions button svg { width: 16px; height: 16px; }
-@media (max-width: 1199px) and (min-width: 861px) {
-  .admin-app .kitchen-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 860px) and (min-width: 601px) {
-  .admin-app .kitchen-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 600px) {
-  .admin-app .kitchen-board { grid-template-columns: minmax(0, 1fr); }
-  .admin-app .ticket { padding: 16px; }
   .admin-app .quote-draft-line { padding: 15px; }
   .admin-app .quote-composer .field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

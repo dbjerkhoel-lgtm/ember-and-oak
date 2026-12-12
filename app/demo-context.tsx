@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   cateringEstimate,
@@ -1201,6 +1202,8 @@ function restoreDemoState(saved: DemoState | undefined, clock = new Date()) {
 
 type DemoContextValue = {
   state: DemoState;
+  sessionReady: boolean;
+  initialClock: number;
   mutate: (fn: (draft: DemoState) => void, message?: string) => void;
   reset: () => void;
   toast: string;
@@ -1239,29 +1242,55 @@ type DemoContextValue = {
 const Ctx = createContext<DemoContextValue | null>(null);
 const key = "ember-oak-demo-state-v4";
 
-export function DemoProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<DemoState>(() => restoreDemoState(undefined));
-  const [ready, setReady] = useState(false);
+const subscribeToHydration = () => () => {};
+const browserSnapshot = () => true;
+const serverSnapshot = () => false;
+
+function loadSessionState(initialClock: number, sessionReady: boolean) {
+  if (!sessionReady) return restoreDemoState(undefined, new Date(initialClock));
+  try {
+    const saved = sessionStorage.getItem(key);
+    if (saved) {
+      const parsed = JSON.parse(saved) as DemoState;
+      if (parsed.schemaVersion === 4) return restoreDemoState(parsed);
+    }
+  } catch {}
+  return restoreDemoState(undefined);
+}
+
+export function DemoProvider({
+  children,
+  initialClock,
+}: {
+  children: React.ReactNode;
+  initialClock: number;
+}) {
+  const sessionReady = useSyncExternalStore(subscribeToHydration, browserSnapshot, serverSnapshot);
+  return (
+    <DemoSession key={sessionReady ? "session" : "server"} {...{initialClock, sessionReady}}>
+      {children}
+    </DemoSession>
+  );
+}
+
+function DemoSession({
+  children,
+  initialClock,
+  sessionReady,
+}: {
+  children: React.ReactNode;
+  initialClock: number;
+  sessionReady: boolean;
+}) {
+  // Initialize draft editors after loading the same record set they will edit.
+  const [state, setState] = useState(() => loadSessionState(initialClock, sessionReady));
   const [toast, setToast] = useState("");
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = sessionStorage.getItem(key);
-        if (saved) {
-          const parsed = JSON.parse(saved) as DemoState;
-          if (parsed.schemaVersion === 4) setState(restoreDemoState(parsed));
-        }
-      } catch {}
-      setReady(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-  useEffect(() => {
-    if (ready)
+    if (sessionReady)
       try {
         sessionStorage.setItem(key, JSON.stringify(state));
       } catch {}
-  }, [state, ready]);
+  }, [state, sessionReady]);
   const actor =
     state.team.find((x) => x.id === state.actingMemberId) ?? state.team[0];
   const allowed = useCallback(
@@ -1778,6 +1807,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider
       value={{
         state,
+        sessionReady,
+        initialClock,
         mutate,
         reset,
         toast,
@@ -1798,26 +1829,19 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         convertBooking,
       }}
     >
-      {ready ? (
-        children
-      ) : (
-        <div className="demo-loading" role="status">
-          <FlameMark />
-          Lighting the demo…
-        </div>
-      )}
+      {children}
     </Ctx.Provider>
   );
-}
-
-function FlameMark() {
-  return <span aria-hidden="true">◆</span>;
 }
 
 export function useDemo() {
   const value = useContext(Ctx);
   if (!value) throw new Error("useDemo must be used inside DemoProvider");
   return value;
+}
+export function useDemoClock() {
+  const { sessionReady, initialClock } = useDemo();
+  return sessionReady ? new Date() : new Date(initialClock);
 }
 export const formatMoney = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(

@@ -67,6 +67,13 @@ function claimFirstVisit() {
   }
 }
 
+export function markLightingSessionVisited() {
+  seenInDocument = true;
+  try {
+    sessionStorage.setItem(seenKey, "1");
+  } catch {}
+}
+
 type LightingIntroProps = {
   image: string;
   announcement: string;
